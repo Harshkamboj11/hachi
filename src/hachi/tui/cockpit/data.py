@@ -65,7 +65,7 @@ from hachi.client.models import (
     ToolCallRow,
     TrustBarSnapshot,
 )
-from hachi.client.sse import RuntimeEvent, stream_events
+from hachi.client.sse import RuntimeEvent, StreamQuery, stream_events
 
 log = logging.getLogger(__name__)
 
@@ -540,7 +540,7 @@ class CockpitData:
             empty: list[RuntimeEvent] = []
             return iter(empty)
         return stream_events(  # type: ignore[no-any-return]
-            self._client, session_id, after=after, stop_event=stop_event
+            self._client, session_id, StreamQuery(after=after), stop_event=stop_event
         )
 
     # ------------------------------------------------------------------

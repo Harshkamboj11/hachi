@@ -69,7 +69,7 @@ from hachi.client.models import (
     TrustBarSnapshot,
     source_to_diff_lines,
 )
-from hachi.client.sse import RuntimeEvent, stream_events
+from hachi.client.sse import RuntimeEvent, StreamQuery, stream_events
 
 __all__ = [
     "DATA_GAPS",
@@ -103,6 +103,7 @@ __all__ = [
     "SpendSnapshot",
     "SpendTidy",
     "SpendTurn",
+    "StreamQuery",
     "TaskRow",
     "ToolCallRow",
     "TrustBarSnapshot",
