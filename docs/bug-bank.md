@@ -2162,6 +2162,15 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: don't use a platform-specific `strftime` directive (`%-d`, `%#d`); build the unpadded part from the `datetime` fields.
   Catch only the errors you expect, so a broken format fails loudly instead of taking the fallback.
 - Locked by: `tests/test_client_models.py::TestSessionInfoFromApi::test_start_date_reads_as_day_month_year_on_every_platform`.
+### BB-180: A timeout left child processes running and output was unbounded
+
+- Symptom: after a command timed out, the tool reported the timeout but anything the command had started kept running, and a command that printed without end grew the parent's memory until it hit `MemoryError` (reported as an empty "Error executing command:" message).
+- Root cause: `SandboxExecutor.execute` and the shell tools in `src/hachi/tools/os_tools.py` called `subprocess.run(..., timeout=..., capture_output=True)`.
+  On timeout Python kills only the direct child, and `capture_output` keeps all output in memory.
+- Fix: `run_contained` in `src/hachi/core/security/_process_containment.py` starts the command in its own session, signals the whole process group on timeout (SIGTERM, a short grace period, then SIGKILL), and keeps only the head and tail of each output stream.
+- Avoid: run agent-written commands only through `run_contained`; don't call `subprocess.run` with `timeout` or `capture_output` on them.
+  A descendant that calls `setsid()` itself still escapes the group, and on Windows a timeout kills only the direct child.
+- Locked by: `tests/integration/test_command_containment.py::test_sandbox_timeout_kills_the_script_and_its_children`, `tests/integration/test_command_containment.py::test_shell_script_timeout_kills_background_children` and `tests/integration/test_command_containment.py::test_runaway_output_does_not_exhaust_parent_memory`.
 
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
