@@ -2212,6 +2212,14 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: when a client promises one error type, catch the library's base request error (`httpx.RequestError`), not one subclass, and parse the body inside the same guard.
 - Locked by: `tests/unit/client/test_gateway_request_failures.py`.
 
+### BB-185: The memory view had no way to select a vault layer
+
+- Symptom: in the TUI's memory view, `x` and `a` always answered "select a vault layer (core/user/agent) first", and the vault facts panel never showed, because nothing selected a layer.
+- Root cause: `MemoryView` in `src/hachi/tui/cockpit/views/memory.py` drew a rail of six layers and acted on `_layer`, but no key or click ever changed `_layer` from 0.
+- Fix: keys 1 to 6 select the rail layer with that number, through `_MEMORY_LAYER_KEYS` in `src/hachi/tui/cockpit/screen.py`, and a click on a rail item selects it; each rail item shows its number, and the memory footer lists `1-6 layer`.
+- Avoid: when a view's actions depend on a selection, ship the way to make that selection with them, and test the actions through the real keymap instead of setting the selection in the test.
+- Locked by: `tests/unit/tui/cockpit/test_memory_view_actions.py::test_a_number_key_selects_that_layer_so_its_facts_can_be_deleted` and `::test_clicking_a_rail_layer_selects_it`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

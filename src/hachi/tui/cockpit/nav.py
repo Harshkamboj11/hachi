@@ -128,6 +128,7 @@ _FOOTER_KEYS: dict[str, list[FooterKey]] = {
         FooterKey("H", "hot-reload"),
     ],
     "memory": [
+        FooterKey("1-6", "layer"),
         FooterKey("/", "search"),
         FooterKey("e", "edit"),
         FooterKey("x", "delete"),

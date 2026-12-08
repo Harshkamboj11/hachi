@@ -13,6 +13,7 @@ Implements the full keyboard model from the design's ``onKey`` handler:
 - / → filter toast
 - y/n/A → decide_top on approvals / dashboard views
 - dashboard drill-down shortcuts a/p/t/r/l
+- 1-6 → memory rail layers
 
 Public methods (stable; do NOT rename these)
 ----------------------------------------------
@@ -96,6 +97,9 @@ _VIEW_COMMANDS = {
     # Settings, m: cycle to the next available model.
     ("settings", "m"): "switch_model",
 }
+
+# Memory, 1 to 6: show the rail layer with that number (the rail has six layers).
+_MEMORY_LAYER_KEYS = {str(number): number - 1 for number in range(1, 7)}
 
 # Dashboard drill-down keys and the view each one opens.
 _DASHBOARD_JUMPS = {
@@ -381,6 +385,8 @@ class CockpitScreen(Screen[None]):
             self._dispatch_optional(active, "on_filter")
         elif (view, key) in _DECISION_KEYS:
             self._handle_decide_top(active, _DECISION_KEYS[view, key])
+        elif view == "memory" and key in _MEMORY_LAYER_KEYS:
+            self._dispatch_optional(active, "select_layer", _MEMORY_LAYER_KEYS[key])
         elif (view, key) in _VIEW_COMMANDS:
             self._dispatch_optional(active, _VIEW_COMMANDS[view, key])
         elif view == "dashboard" and key in _DASHBOARD_JUMPS:

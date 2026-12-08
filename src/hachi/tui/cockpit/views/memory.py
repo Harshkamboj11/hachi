@@ -8,6 +8,7 @@ Main pane:
   - vault facts panel (when a vault layer is selected): shows facts with IDs
 
 Keyboard hooks (routed from CockpitScreen.on_key):
+  1-6: select the rail layer with that number (a click on the rail does too)
   x: delete the selected vault fact
   a: open the add-fact modal (AddFactModal)
 """
@@ -341,7 +342,7 @@ class MemoryView(CockpitView):
                 yield Static("layers\n", id="mem-rail-header")
                 for i, item in enumerate(_LAYERS):
                     css = "mem-rail-item-selected" if i == 0 else "mem-rail-item"
-                    yield Static(item, id=f"mem-rail-{i}", classes=css)
+                    yield Static(f" {i + 1}  {item}", id=f"mem-rail-{i}", classes=css)
             with Vertical(id="mem-main"):
                 yield Static("", id="mem-recall")
                 yield Static("", id="mem-inspect")
@@ -388,10 +389,11 @@ class MemoryView(CockpitView):
             widget = self.query_one(f"#mem-rail-{i}", Static)
             t = Text()
             if i == self._layer:
-                t.append(f" {item}", style=f"bold {FOREGROUND}")
+                t.append(f" {i + 1}  ", style=MUTED)
+                t.append(item, style=f"bold {FOREGROUND}")
                 widget.set_classes("mem-rail-item-selected")
             else:
-                t.append(f" {item}", style=MUTED)
+                t.append(f" {i + 1}  {item}", style=MUTED)
                 widget.set_classes("mem-rail-item")
             widget.update(t)
 
@@ -442,6 +444,28 @@ class MemoryView(CockpitView):
         self._selected = (self._selected + delta) % len(self._hits)
         self._render_recall()
         self._render_inspect()
+
+    def select_layer(self, index: int) -> None:
+        """Show the rail layer at *index* (keys 1 to 6, or a click on the rail).
+
+        Args:
+            index: Position in the rail, from 0 (Active) to 5 (Quarantine).
+        """
+        if not 0 <= index < len(_LAYERS) or index == self._layer:
+            return
+        self._layer = index
+        self._vault_selected = 0
+        if self._data is None:
+            self._render_rail()
+            return
+        self.populate(self._data)
+
+    def on_click(self, event: events.Click) -> None:
+        """Select the layer whose rail item was clicked."""
+        widget_id = event.widget.id if event.widget is not None else None
+        prefix = "mem-rail-"
+        if widget_id and widget_id.startswith(prefix) and widget_id[len(prefix) :].isdigit():
+            self.select_layer(int(widget_id[len(prefix) :]))
 
     def on_filter(self) -> None:
         """Open the recall search input (hook; currently logs intent).
