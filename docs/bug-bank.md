@@ -2202,6 +2202,16 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   When two clients adapt the same events, test both against the same cases.
 - Locked by: `tests/unit/client/test_gateway_runtime_calls.py::TestRuntimeEventToolCalls::test_each_call_to_a_tool_pairs_with_its_own_completion` and `frontend/src/lib/data/domains/operator.test.ts`.
 
+### BB-184: Some failed gateway requests escaped GatewayClient as other errors
+
+- Symptom: a gateway response whose body wasn't JSON, such as a proxy's sign-in page, raised `JSONDecodeError` from `GatewayClient`, and a body that couldn't be decompressed raised `httpx.DecodingError`, although the client promises `GatewayError` for every failed request.
+  `CockpitData` caught every exception, so the TUI hid this, but a caller that catches `GatewayError` would crash.
+- Root cause: each request method in `src/hachi/client/gateway.py` caught only `httpx.TransportError`, which leaves out `DecodingError` and `TooManyRedirects`, and parsed the JSON body outside its `try`.
+  `stream_events` in `src/hachi/client/sse.py` had the same gap.
+- Fix: every request goes through `GatewayClient._request`, which turns any `httpx.RequestError` and a body that isn't JSON into `GatewayError`; the stream catches `httpx.RequestError` too.
+- Avoid: when a client promises one error type, catch the library's base request error (`httpx.RequestError`), not one subclass, and parse the body inside the same guard.
+- Locked by: `tests/unit/client/test_gateway_request_failures.py`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
