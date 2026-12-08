@@ -100,6 +100,66 @@ class TestRuntimeEventToolCalls:
             )
         ]
 
+    def test_each_call_to_a_tool_pairs_with_its_own_completion(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """BB-183: a completion goes to the earliest unpaired start of its tool."""
+        calls = _tool_calls(
+            monkeypatch,
+            [
+                _started("grep", "2026-12-08T10:00:00Z", input="a"),
+                _completed("grep", "2026-12-08T10:00:00.100Z", result_preview="first"),
+                _started("grep", "2026-12-08T10:00:01Z", input="b"),
+                _completed("grep", "2026-12-08T10:00:01.300Z", result_preview="second"),
+            ],
+        )
+        assert [(c.inp, c.out, c.dur) for c in calls] == [
+            ("a", "first", "100ms"),
+            ("b", "second", "300ms"),
+        ]
+
+    def test_overlapping_calls_to_a_tool_complete_in_start_order(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        calls = _tool_calls(
+            monkeypatch,
+            [
+                _started("grep", "2026-12-08T10:00:00Z", input="a"),
+                _started("grep", "2026-12-08T10:00:00.200Z", input="b"),
+                _completed("grep", "2026-12-08T10:00:00.500Z", result_preview="first"),
+                _started("bash", "2026-12-08T10:00:00.600Z", input="c"),
+            ],
+        )
+        assert [(c.tool, c.inp, c.out, c.dur) for c in calls] == [
+            ("grep", "a", "first", "500ms"),
+            ("grep", "b", EMPTY_VALUE, EMPTY_VALUE),
+            ("bash", "c", EMPTY_VALUE, EMPTY_VALUE),
+        ]
+
+    def test_a_completion_without_a_start_adds_no_row(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        calls = _tool_calls(
+            monkeypatch,
+            [
+                _completed("grep", "2026-12-08T10:00:00Z", result_preview="orphan"),
+                _started("grep", "2026-12-08T10:00:01Z", input="a"),
+            ],
+        )
+        assert [(c.inp, c.out) for c in calls] == [("a", EMPTY_VALUE)]
+
+    def test_a_completion_stamped_before_its_start_has_no_duration(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        calls = _tool_calls(
+            monkeypatch,
+            [
+                _started("grep", "2026-12-08T10:00:01Z"),
+                _completed("grep", "2026-12-08T10:00:00.800Z", result_preview="ok"),
+            ],
+        )
+        assert [(c.out, c.dur) for c in calls] == [("ok", EMPTY_VALUE)]
+
     def test_a_started_event_without_a_tool_name_reads_as_unknown(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
