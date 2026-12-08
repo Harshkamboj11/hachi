@@ -2190,6 +2190,18 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: give a frozen dataclass the types its fields declare, and put the file that builds it under strict mypy so a mismatch is a type error.
 - Locked by: `tests/unit/tui/cockpit/test_cockpit_data_dashboard.py::test_a_live_dashboard_holds_tuples_like_the_placeholder`.
 
+### BB-183: Repeated calls to one tool all showed the last call's output
+
+- Symptom: when a tool ran more than once in the event window, the TUI and the web UI showed the last call's output on every row for that tool, and measured each earlier call's duration to the last completion.
+  The TUI also showed a negative duration when a completion was stamped before its start, which the web UI hid.
+- Root cause: `ToolCallRow.from_events` in `src/hachi/client/models/_runtime.py` and `adaptToolCalls` in `frontend/src/lib/data/domains/operator.ts` kept only the latest `tool.call.completed` event for each tool name and gave it to every start.
+  The engine's read model in `src/hachi/core/events/_read_models.py` pairs them in order.
+- Fix: both clients queue unfinished calls by tool name, and each completion finishes the earliest one; a completion with no unfinished call adds no row.
+  The TUI hides a negative duration, as the web UI does.
+- Avoid: pair start and end events in order, as the engine does, not by a key that later events overwrite.
+  When two clients adapt the same events, test both against the same cases.
+- Locked by: `tests/unit/client/test_gateway_runtime_calls.py::TestRuntimeEventToolCalls::test_each_call_to_a_tool_pairs_with_its_own_completion` and `frontend/src/lib/data/domains/operator.test.ts`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections import deque
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -92,27 +93,30 @@ class ToolCallRow:
     def from_events(cls, events: list[dict[str, Any]]) -> list[ToolCallRow]:
         """Return a row for each `tool.call.started` event, as the web UI's `adaptToolCalls` does.
 
-        Each row takes its output and duration from the last `tool.call.completed`
-        event for the same tool name.
+        Each `tool.call.completed` event finishes the earliest unfinished call to the
+        same tool, as the engine's read model pairs them (BB-183).
+        A completion with no unfinished call adds no row.
         """
         started: list[tuple[str, object, str]] = []
-        completed: dict[str, dict[str, Any]] = {}
+        completions: list[dict[str, Any] | None] = []
+        unfinished: dict[str, deque[int]] = {}
         for event in events:
             name = event.get("name") or ""
             payload = event.get("payload") or {}
             if name == "tool.call.started":
+                tool = payload.get("name") or "unknown"
+                unfinished.setdefault(tool, deque()).append(len(started))
                 started.append(
-                    (
-                        payload.get("name") or "unknown",
-                        payload.get("input") or str(payload),
-                        event.get("timestamp") or "",
-                    )
+                    (tool, payload.get("input") or str(payload), event.get("timestamp") or "")
                 )
+                completions.append(None)
             elif name == "tool.call.completed":
-                completed[payload.get("name") or ""] = event
+                waiting = unfinished.get(payload.get("name") or "")
+                if waiting:
+                    completions[waiting.popleft()] = event
         return [
-            cls._from_pair(tool, inp, started_at, completed.get(tool))
-            for tool, inp, started_at in started
+            cls._from_pair(tool, inp, started_at, completion)
+            for (tool, inp, started_at), completion in zip(started, completions, strict=True)
         ]
 
     @classmethod
@@ -128,11 +132,16 @@ class ToolCallRow:
 
 
 def _duration_label(started_at: str, completed_at: str) -> str:
-    """Return the time between two ISO 8601 timestamps, in ms under a second, or `EMPTY_VALUE`."""
+    """Return the time from one ISO 8601 timestamp to a later one, in ms under a second.
+
+    Returns `EMPTY_VALUE` when either timestamp is unreadable or the second is earlier.
+    """
     try:
         start = _parse_iso(started_at)
         diff_ms = int((_parse_iso(completed_at) - start).total_seconds() * 1000)
     except _UNREADABLE_TIMESTAMP:
+        return EMPTY_VALUE
+    if diff_ms < 0:
         return EMPTY_VALUE
     return f"{diff_ms}ms" if diff_ms < 1000 else f"{diff_ms / 1000:.1f}s"
 
