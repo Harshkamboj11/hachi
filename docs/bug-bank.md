@@ -2220,6 +2220,15 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: when a view's actions depend on a selection, ship the way to make that selection with them, and test the actions through the real keymap instead of setting the selection in the test.
 - Locked by: `tests/unit/tui/cockpit/test_memory_view_actions.py::test_a_number_key_selects_that_layer_so_its_facts_can_be_deleted` and `::test_clicking_a_rail_layer_selects_it`.
 
+### BB-186: Deciding an approval that arrived under an overlay crashed the TUI
+
+- Symptom: when a `permission.requested` event reached the chat view while the help overlay or the command palette was open, pressing `y`, `n`, `A`, or `Esc` in the approval modal crashed the TUI with `AttributeError: 'HelpModal' object has no attribute 'cockpit_data'`, and the approval was never decided.
+- Root cause: `ChatView._handle_permission_event` in `src/hachi/tui/cockpit/views/chat.py` gave `ApprovalModal` the app's top screen, cast to `CockpitScreen`, as the screen to decide through.
+  Its `try` / `except Exception` was meant to catch a wrong screen type, but building the modal never touches the screen, so the error only surfaced at the keypress.
+- Fix: the modal gets the chat view's own screen (`self.screen`), which is the cockpit, and an `isinstance` check shows the inline card when the view isn't on one.
+- Avoid: don't use `cast` plus `except Exception` as a type check; check the type, and pass the object a widget belongs to rather than whatever screen is on top.
+- Locked by: `tests/unit/tui/cockpit/test_chat_approval_modal.py::test_an_approval_that_arrives_under_another_overlay_can_still_be_decided`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
