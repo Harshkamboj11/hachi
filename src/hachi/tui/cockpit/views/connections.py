@@ -10,9 +10,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from textual.app import ComposeResult
-
-from hachi.client.models import Capability, McpServer
 from hachi.core.display import EMPTY_VALUE
 from hachi.tui.cockpit.base import CockpitView
 from hachi.tui.cockpit.views.table import (
@@ -21,13 +18,16 @@ from hachi.tui.cockpit.views.table import (
     InspectorField,
     TableCell,
     TableColumn,
+    TableContent,
     TableRow,
 )
 from hachi.tui.theme import AMBER, DANGER, FOREGROUND, GREEN, MUTED, NAVY
 
 if TYPE_CHECKING:
+    from textual.app import ComposeResult
     from textual.widget import Widget
 
+    from hachi.client.models import Capability, McpServer
     from hachi.tui.cockpit.data import CockpitData
 
 _DIM = "#6E6A74"
@@ -217,12 +217,14 @@ class ConnectionsView(CockpitView):
         rows = self._build_rows()
         fields, actions, title = self._inspector_for_index(table.selected_index)
         table.load(
-            columns=columns,
-            rows=rows,
-            inspector_fields=fields,
-            inspector_actions=actions,
-            inspector_title=title,
-            empty_text="no connections configured",
+            TableContent(
+                columns=columns,
+                rows=rows,
+                inspector_fields=fields,
+                inspector_actions=actions,
+                inspector_title=title,
+                empty_text="no connections configured",
+            )
         )
 
     def move_selection(self, delta: int) -> None:
@@ -231,16 +233,18 @@ class ConnectionsView(CockpitView):
         table.move_selection(delta)
         fields, actions, title = self._inspector_for_index(table.selected_index)
         table.load(
-            columns=[
-                TableColumn("health", 22),
-                TableColumn("connection", grow=True),
-                TableColumn("tools", 7, align="right"),
-            ],
-            rows=self._build_rows(),
-            inspector_fields=fields,
-            inspector_actions=actions,
-            inspector_title=title,
-            empty_text="no connections configured",
+            TableContent(
+                columns=[
+                    TableColumn("health", 22),
+                    TableColumn("connection", grow=True),
+                    TableColumn("tools", 7, align="right"),
+                ],
+                rows=self._build_rows(),
+                inspector_fields=fields,
+                inspector_actions=actions,
+                inspector_title=title,
+                empty_text="no connections configured",
+            )
         )
 
     def toggle_inspector(self) -> None:
