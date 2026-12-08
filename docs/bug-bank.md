@@ -2163,6 +2163,24 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   Catch only the errors you expect, so a broken format fails loudly instead of taking the fallback.
 - Locked by: `tests/test_client_models.py::TestSessionInfoFromApi::test_start_date_reads_as_day_month_year_on_every_platform`.
 
+### BB-180: Streamed text could show two replacement characters in place of one
+
+- Symptom: text the TUI received over the gateway's event stream sometimes showed `��` where an accented letter, an arrow, or an emoji belonged.
+- Root cause: `_parse_sse_frames` in `src/hachi/client/sse.py` decoded each network chunk on its own with `errors="replace"`.
+  When a chunk boundary fell inside a multi-byte UTF-8 character, each half decoded as a replacement character.
+  The web UI's parser, which this one mirrors, decodes with `TextDecoder` in streaming mode and never had the problem.
+- Fix: `_LineReader` decodes the whole stream with one incremental UTF-8 decoder, so a character split across chunks arrives whole.
+- Avoid: decode a byte stream with an incremental decoder (`codecs.getincrementaldecoder`), never chunk by chunk.
+- Locked by: `tests/test_client_sse.py::TestSseFrameParsing::test_a_character_split_across_chunks_arrives_whole`.
+
+### BB-181: A frame whose data wasn't an object ended the TUI's event stream
+
+- Symptom: an event frame whose `data` was valid JSON but not the gateway's envelope object, such as `42`, `[1, 2]`, `null`, or an object with a list for its payload, raised out of `stream_events` and ended the stream.
+- Root cause: `_parse_sse_frames` caught only `ValueError` around reading the envelope, but `.get` on a non-object raises `AttributeError`, `int` or `dict` on the wrong JSON type raises `TypeError`, and `int` on an infinite sequence number raises `OverflowError`.
+- Fix: reading the envelope catches all four, as `_NOT_AN_ENVELOPE`, and keeps the fields it read, so such a frame still yields an event under its `event:` name.
+- Avoid: when you read fields from parsed JSON, expect any JSON type at every level, not only the shape the server sends today.
+- Locked by: `tests/test_client_sse.py::TestSseFrameParsing::test_data_that_is_not_an_envelope_object_keeps_the_stream_going`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
