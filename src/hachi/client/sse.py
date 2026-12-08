@@ -34,7 +34,7 @@ from typing import Any
 
 import httpx
 
-from .gateway import GatewayClient, GatewayError
+from hachi.client.gateway import GatewayClient, GatewayError
 
 
 @dataclass(frozen=True, slots=True)

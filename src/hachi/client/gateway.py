@@ -24,10 +24,7 @@ from typing import Any
 
 import httpx
 
-from hachi.core.config import read_env
-from hachi.core.display import EMPTY_VALUE
-
-from .models import (
+from hachi.client.models import (
     ActivityEvent,
     AgentRow,
     Approval,
@@ -52,6 +49,8 @@ from .models import (
     ToolCallRow,
     source_to_diff_lines,
 )
+from hachi.core.config import read_env
+from hachi.core.display import EMPTY_VALUE
 
 
 class GatewayError(Exception):
