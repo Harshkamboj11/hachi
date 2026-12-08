@@ -2152,6 +2152,17 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: a check for an encoding error should model the encoding, not list the examples seen so far, and a script that reads text should name its encoding instead of using the platform default.
 - Locked by: `tests/test_check_prose.py::test_garbled_character_from_any_unicode_block_is_flagged`, `tests/test_check_prose.py::test_stdin_is_read_as_utf8_whatever_the_console_encoding`, and `tests/test_client_models.py::TestApprovalFromApi::test_full`.
 
+### BB-179: Session dates showed a raw timestamp on Windows
+
+- Symptom: on Windows, the TUI listed each session's start as a raw timestamp, such as `2026-12-01T10:00:00Z`, where Linux and macOS showed `1 Dec 2026`.
+- Root cause: `SessionInfo.from_api` in `src/hachi/client/models/_sessions.py` formatted the date with `strftime("%-d %b %Y")`.
+  The `%-d` directive comes from glibc, and the Windows C library rejects it with `ValueError`.
+  A bare `except Exception` turned that error into the raw-timestamp fallback, so nothing failed and the test suite, which ran only on Linux in CI, never saw it.
+- Fix: the day comes from `dt.day`, and only the portable `%b %Y` goes through `strftime`.
+- Avoid: don't use a platform-specific `strftime` directive (`%-d`, `%#d`); build the unpadded part from the `datetime` fields.
+  Catch only the errors you expect, so a broken format fails loudly instead of taking the fallback.
+- Locked by: `tests/test_client_models.py::TestSessionInfoFromApi::test_start_date_reads_as_day_month_year_on_every_platform`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

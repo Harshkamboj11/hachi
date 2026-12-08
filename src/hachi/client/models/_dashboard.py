@@ -34,6 +34,7 @@ class TrustBarSnapshot:
         approvals: list[Approval],
         jobs: list[TaskRow],
         spend: SpendSnapshot | None,
+        *,
         reconnecting: bool = False,
     ) -> TrustBarSnapshot:
         return cls(
