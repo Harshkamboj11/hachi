@@ -80,9 +80,7 @@ def _run(
             screen.go("memory")
             await pilot.pause()
             view = screen.query_one(MemoryView)
-            # No key selects a layer yet (#539), so set it the way a layer switch would.
-            view._layer = layer
-            view.populate(screen.cockpit_data)
+            view.select_layer(layer)
             toasts.clear()
             await action(pilot, view)
             await pilot.pause()
@@ -141,6 +139,94 @@ def test_the_view_opens_on_the_active_layer(monkeypatch: pytest.MonkeyPatch) -> 
     asyncio.run(_body())
     assert toasts == ["select a vault layer (core/user/agent) first"]
     assert gateway.writes == []
+
+
+def _open_memory_view(
+    monkeypatch: pytest.MonkeyPatch,
+    gateway: _Gateway,
+    action: Callable[[Pilot[None], CockpitScreen], Awaitable[None]],
+) -> list[str]:
+    """Open the memory view through the real keymap, run *action*, and return the toasts."""
+    real_client = httpx.Client
+    transport = httpx.MockTransport(gateway.handle)
+
+    def _fake_client(*args: Any, **kwargs: Any) -> httpx.Client:
+        kwargs["transport"] = transport
+        return real_client(*args, **kwargs)
+
+    monkeypatch.setattr(httpx, "Client", _fake_client)
+    toasts: list[str] = []
+    monkeypatch.setattr(
+        CockpitScreen, "notify_toast", lambda _self, text, **_kwargs: toasts.append(text)
+    )
+
+    async def _body() -> None:
+        async with CockpitApp(base_url="http://gateway.test").run_test(headless=True) as pilot:
+            screen = pilot.app.screen
+            assert isinstance(screen, CockpitScreen)
+            screen.go("memory")
+            await pilot.pause()
+            await action(pilot, screen)
+            await pilot.pause()
+
+    asyncio.run(_body())
+    return toasts
+
+
+def test_a_number_key_selects_that_layer_so_its_facts_can_be_deleted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """BB-185: keys 1 to 6 select a rail layer, which makes x and a usable."""
+    gateway = _Gateway()
+
+    async def _action(pilot: Pilot[None], screen: CockpitScreen) -> None:
+        await pilot.press("3")
+        await pilot.pause()
+        view = screen.query_one(MemoryView)
+        assert view.query_one("#mem-rail-2").has_class("mem-rail-item-selected")
+        assert "Vault  core  2 facts" in str(view.query_one("#mem-vault-facts").content)
+        await pilot.press("x")
+
+    toasts = _open_memory_view(monkeypatch, gateway, _action)
+    assert gateway.writes == [("DELETE", "/memory/facts/fact-1", None)]
+    assert toasts == ["fact deleted"]
+
+
+def test_clicking_a_rail_layer_selects_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    """BB-185: a click on a rail layer selects it too."""
+    gateway = _Gateway(add_body={"id": "abcdef1234567890"})
+
+    async def _action(pilot: Pilot[None], screen: CockpitScreen) -> None:
+        await pilot.click("#mem-rail-4")
+        await pilot.pause()
+        assert screen.query_one("#mem-rail-4").has_class("mem-rail-item-selected")
+        await pilot.press("a")
+        await pilot.pause()
+        pilot.app.screen.dismiss("prefers short answers")
+
+    toasts = _open_memory_view(monkeypatch, gateway, _action)
+    assert gateway.writes == [
+        ("POST", "/memory/facts", {"group": "agent_profile", "text": "prefers short answers"})
+    ]
+    assert toasts == ["fact added [abcdef123456]"]
+
+
+def test_the_rail_numbers_each_layer(monkeypatch: pytest.MonkeyPatch) -> None:
+    labels: list[str] = []
+
+    async def _action(_pilot: Pilot[None], screen: CockpitScreen) -> None:
+        view = screen.query_one(MemoryView)
+        labels.extend(str(view.query_one(f"#mem-rail-{i}").content).strip() for i in range(6))
+
+    _open_memory_view(monkeypatch, _Gateway(), _action)
+    assert labels == [
+        "1  Active (ctx)",
+        "2  Sessions",
+        "3  Vault  core",
+        "4  Vault  user",
+        "5  Vault  agent",
+        "6  Quarantine",
+    ]
 
 
 def test_deleting_the_selected_fact_sends_its_id(monkeypatch: pytest.MonkeyPatch) -> None:
