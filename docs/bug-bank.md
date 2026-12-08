@@ -2181,6 +2181,15 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: when you read fields from parsed JSON, expect any JSON type at every level, not only the shape the server sends today.
 - Locked by: `tests/test_client_sse.py::TestSseFrameParsing::test_data_that_is_not_an_envelope_object_keeps_the_stream_going`.
 
+### BB-182: The live dashboard snapshot held lists in its tuple fields
+
+- Symptom: the TUI's dashboard snapshot from a live gateway could be changed after it was built, and `hash()` on it raised `TypeError`, while the offline placeholder snapshot behaved as a frozen value.
+- Root cause: `CockpitData.dashboard` in `src/hachi/tui/cockpit/data.py` passed the lists `GatewayClient` returns straight to `DashboardSnapshot`, whose fields are tuples.
+  A frozen dataclass doesn't convert or check its fields at runtime, and `data.py` wasn't under strict mypy, which reports the mismatch.
+- Fix: `dashboard()` passes `tuple(...)` of each list, and `data.py` joined the strict mypy gate.
+- Avoid: give a frozen dataclass the types its fields declare, and put the file that builds it under strict mypy so a mismatch is a type error.
+- Locked by: `tests/unit/tui/cockpit/test_cockpit_data_dashboard.py::test_a_live_dashboard_holds_tuples_like_the_placeholder`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
