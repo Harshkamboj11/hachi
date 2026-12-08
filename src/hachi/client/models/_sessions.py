@@ -25,7 +25,8 @@ class SessionInfo:
         if started := d.get("started_at"):
             try:
                 dt = datetime.fromisoformat(started.replace("Z", "+00:00"))
-                date = dt.strftime("%-d %b %Y")
+                # Not strftime("%-d"): that directive is glibc-only and raises on Windows (BB-179).
+                date = f"{dt.day} {dt:%b %Y}"
             except Exception:
                 date = started
         return cls(

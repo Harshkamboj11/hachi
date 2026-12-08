@@ -323,6 +323,14 @@ class TestSessionInfoFromApi:
         si = SessionInfo.from_api(raw)
         assert si.active is False
 
+    def test_start_date_reads_as_day_month_year_on_every_platform(self) -> None:
+        si = SessionInfo.from_api({"id": "s3", "started_at": "2026-12-01T10:00:00Z"})
+        assert si.date == "1 Dec 2026"
+
+    def test_unreadable_start_date_is_shown_as_given(self) -> None:
+        si = SessionInfo.from_api({"id": "s4", "started_at": "last tuesday"})
+        assert si.date == "last tuesday"
+
 
 # ---------------------------------------------------------------------------
 # ConfigSnapshot
