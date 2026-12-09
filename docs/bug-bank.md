@@ -2278,6 +2278,14 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: turn a value from an API body into the type you need before you test or format it; a field the docs call a string can arrive as `null`.
 - Locked by: `tests/unit/integrations/test_google_client.py::test_a_403_whose_message_is_not_text_still_raises_permission_error`.
 
+### BB-192: A Drive upload followed a symlink into a sibling folder
+
+- Symptom: `google_upload_file` uploaded the target of a symlink in `docs/` that pointed into `docs2/`, although uploads refuse symlinks that lead out of their folder.
+- Root cause: the guard in `src/hachi/integrations/google/drive.py` checked `str(resolved).startswith(str(declared_parent))`, a string prefix test, so any sibling whose name starts with the folder's name passed as inside it.
+- Fix: the guard uses `Path.is_relative_to`, which compares whole path parts.
+- Avoid: never test path containment with string prefixes; use `Path.is_relative_to` or `relative_to` on resolved paths.
+- Locked by: `tests/unit/integrations/test_google_drive_upload.py::test_a_symlink_into_a_sibling_folder_with_the_same_prefix_is_refused` (needs an OS account that can create symlinks, so it runs on CI's Linux and macOS jobs).
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
