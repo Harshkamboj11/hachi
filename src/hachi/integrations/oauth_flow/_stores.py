@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
+import logging
 import secrets
 import time
 from typing import Any
 
 from hachi.core.config import read_env
 from hachi.core.security import SecretStore, create_default_secret_store
+
+_log = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -22,8 +25,7 @@ _STATE_TTL_SECONDS = 600  # 10 minutes
 
 def _redirect_base() -> str:
     """Return the configured redirect base URL (no trailing slash)."""
-    base = read_env("HACHI_OAUTH_REDIRECT_BASE", _DEFAULT_REDIRECT_BASE).rstrip("/")
-    return base
+    return read_env("HACHI_OAUTH_REDIRECT_BASE", _DEFAULT_REDIRECT_BASE).rstrip("/")
 
 
 def redirect_uri() -> str:
@@ -106,7 +108,7 @@ _state_store = OAuthStateStore()
 # Token storage
 # ---------------------------------------------------------------------------
 
-_TOKEN_KEY_PREFIX = "oauth2."
+_TOKEN_KEY_PREFIX = "oauth2."  # noqa: S105 - a store key prefix, not a secret
 
 
 def _token_key(connector_id: str) -> str:
@@ -133,11 +135,10 @@ class OAuthTokenStore:
             return None
         try:
             data = json.loads(raw)
-            if isinstance(data, dict):
-                return data
-        except Exception:
-            pass
-        return None
+        except (ValueError, RecursionError):
+            _log.warning("Stored OAuth token for connector=%s is not valid JSON", connector_id)
+            return None
+        return data if isinstance(data, dict) else None
 
     def save(self, connector_id: str, token_data: dict[str, Any]) -> None:
         """Persist token data for connector.  Never logs token values.

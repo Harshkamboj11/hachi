@@ -109,7 +109,7 @@ def _exchange_code(
             err = body.get("error", "")
             desc = body.get("error_description", "")
             detail = f"{err}: {desc}".strip(": ") if (err or desc) else resp.text[:200]
-        except Exception:
+        except (ValueError, AttributeError, RecursionError):
             detail = resp.text[:200]
         # Log only connector id and status. Never log the response body wholesale.
         _log.error(
@@ -202,6 +202,8 @@ def _revoke_token(connector: ConnectorDef, token_data: dict[str, Any]) -> None:
                 data={"token": access_token},
                 auth=(client_id, client_secret),
             )
-    except Exception:
+    except Exception:  # noqa: BLE001 - revocation is best-effort
         # Revocation is best-effort: log but do not propagate.
-        _log.debug("Token revocation failed for connector=%s (best-effort)", connector.id)
+        _log.debug(
+            "Token revocation failed for connector=%s (best-effort)", connector.id, exc_info=True
+        )
