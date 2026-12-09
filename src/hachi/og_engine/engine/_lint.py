@@ -4,7 +4,10 @@ from pathlib import Path
 from typing import Any
 
 from hachi.og_engine.engine._tokens import DENSE_TOKEN_BUDGET, estimate_tokens
-from hachi.og_engine.parser import parse_og_file
+from hachi.og_engine.parser import OGNode, parse_og_file
+
+# Roles whose structural gaps (no index entry, no dense block) are errors, not warnings.
+_SKILL_ROLES = frozenset({"skill", "native_integration"})
 
 
 def _lint_result(path: Path, node_count: int, issues: list[dict[str, str]]) -> dict[str, Any]:
@@ -47,7 +50,7 @@ def lint_og_file(filepath: str | Path) -> dict[str, Any]:
 
     try:
         og = parse_og_file(str(path))
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - lint reports any parse failure as an issue
         add("error", "*", "parse-error", f"Failed to parse: {e}")
         return _lint_result(path, 0, issues)
 
@@ -67,67 +70,63 @@ def lint_og_file(filepath: str | Path) -> dict[str, Any]:
                 f"::index lists '{entry.node_id}' but no matching ::node exists.",
             )
 
-    _SKILL_ROLES = frozenset({"skill", "native_integration"})
-
     for node in nodes:
-        is_skill = node.role in _SKILL_ROLES
-        structural_level = "error" if is_skill else "warning"
-
-        if node.name not in index_ids:
-            add(
-                structural_level,
-                node.name,
-                "missing-index",
-                "Node has no ::index entry - it won't be routable in Pass 1.",
-            )
-        if not node.keywords:
-            add(
-                "warning",
-                node.name,
-                "no-keywords",
-                "Node has no keywords - it won't surface in search_skills.",
-            )
-        if not node.dense.strip():
-            add(
-                structural_level,
-                node.name,
-                "missing-dense",
-                "Node has no ::dense block - Pass 2 (cheap peek) falls back to heavier blocks.",
-            )
-        else:
-            tokens = estimate_tokens(node.dense)
-            if tokens > DENSE_TOKEN_BUDGET:
-                add(
-                    structural_level,
-                    node.name,
-                    "dense-over-budget",
-                    f"::dense is ~{tokens} tokens; budget is {DENSE_TOKEN_BUDGET}. Compress it.",
-                )
-        has_content = any(
-            [
-                node.full.strip(),
-                node.steps,
-                node.code_blocks,
-                node.table.strip(),
-                node.list_items,
-                node.summary.strip(),
-            ]
-        )
-        if not has_content:
-            add(
-                "info",
-                node.name,
-                "empty-node",
-                "Node has metadata but no Pass-3 content (full/steps/code/table).",
-            )
-        for dep in node.requires:
-            if dep not in node_names:
-                add(
-                    "info",
-                    node.name,
-                    "external-requires",
-                    f"requires '{dep}' is not defined in this file "
-                    "(ensure it exists elsewhere in your skill library).",
-                )
+        issues.extend(_node_issues(node, node_names, index_ids))
 
     return _lint_result(path, len(nodes), issues)
+
+
+def _node_issues(node: OGNode, node_names: set[str], index_ids: set[str]) -> list[dict[str, str]]:
+    """Return one node's lint issues, in the order the report lists them."""
+    issues: list[dict[str, str]] = []
+
+    def add(level: str, code: str, message: str) -> None:
+        issues.append({"level": level, "node": node.name, "code": code, "message": message})
+
+    structural_level = "error" if node.role in _SKILL_ROLES else "warning"
+
+    if node.name not in index_ids:
+        add(
+            structural_level,
+            "missing-index",
+            "Node has no ::index entry - it won't be routable in Pass 1.",
+        )
+    if not node.keywords:
+        add("warning", "no-keywords", "Node has no keywords - it won't surface in search_skills.")
+    if not node.dense.strip():
+        add(
+            structural_level,
+            "missing-dense",
+            "Node has no ::dense block - Pass 2 (cheap peek) falls back to heavier blocks.",
+        )
+    elif (tokens := estimate_tokens(node.dense)) > DENSE_TOKEN_BUDGET:
+        add(
+            structural_level,
+            "dense-over-budget",
+            f"::dense is ~{tokens} tokens; budget is {DENSE_TOKEN_BUDGET}. Compress it.",
+        )
+    has_content = any(
+        [
+            node.full.strip(),
+            node.steps,
+            node.code_blocks,
+            node.table.strip(),
+            node.list_items,
+            node.summary.strip(),
+        ]
+    )
+    if not has_content:
+        add(
+            "info",
+            "empty-node",
+            "Node has metadata but no Pass-3 content (full/steps/code/table).",
+        )
+    for dep in node.requires:
+        if dep not in node_names:
+            add(
+                "info",
+                "external-requires",
+                f"requires '{dep}' is not defined in this file "
+                "(ensure it exists elsewhere in your skill library).",
+            )
+    return issues

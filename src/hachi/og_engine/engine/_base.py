@@ -159,32 +159,47 @@ class _EngineBase:
 
         Security checks:
         - Node-count cap: files exceeding ``_node_cap`` are rejected to prevent OOM.
-        - Guard scan: ``::full`` and ``::dense`` content of each node is screened
-          by :func:`hachi.core.security.scan` before indexing. Flagged nodes
-          are quarantined (marked ``_quarantined=True``) and not served to the LLM.
+        - Guard scan: ``::full``, ``::dense``, and ``::summary`` content of each node is
+          screened by :func:`hachi.core.security.scan` before indexing. A flagged node
+          is quarantined: it stays out of the index, so it is never served to the LLM,
+          and is recorded in ``_failed_files``.
         - Parse failures: recorded in ``_failed_files`` so doctor/lint
           can surface them rather than silently dropping the skill.
 
         Args:
             filepath: Absolute path to the .og file.
         """
-        # Deferred import keeps startup fast and avoids circular deps.
-        from hachi.core.security import scan as _guard_scan
+        og_file = self._parse_for_load(filepath)
+        if og_file is None:
+            return
 
-        def _record_failure(path: Path, reason: str) -> None:
-            """Add to both the new typed list and the legacy dict list."""
-            self._failed_files.append((path, reason))
-            self._skipped_files.append({"file": str(path), "error": reason})
+        self._files[str(filepath)] = og_file
+        file_stem = filepath.stem
+        for node in og_file.nodes:
+            qualified_id = f"{file_stem}:{node.name}"
+            if not self._rejected_node(filepath, qualified_id, node):
+                self._index_node(qualified_id, node)
+        self._index_entry_keywords(og_file, file_stem)
 
+        # Mark the sorted-token cache as stale so the next search() rebuilds it.
+        self._sorted_tokens_dirty = True
+
+    def _record_failure(self, path: Path, reason: str) -> None:
+        """Add to both the new typed list and the legacy dict list."""
+        self._failed_files.append((path, reason))
+        self._skipped_files.append({"file": str(path), "error": reason})
+
+    def _parse_for_load(self, filepath: Path) -> OGFile | None:
+        """Parse a file to load, or record why it can't be loaded and return None."""
         try:
             og_file = parse_og_file(str(filepath))
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - one bad skill file must not stop the rest loading
             # Record the parse failure in _failed_files as well as logging it, so
             # it doesn't vanish silently.
             reason = str(e)
             logger.warning("Failed to parse %s: %s", filepath, reason)
-            _record_failure(filepath, reason)
-            return
+            self._record_failure(filepath, reason)
+            return None
 
         # Reject files whose node count exceeds the configured cap.
         if len(og_file.nodes) > self._node_cap:
@@ -193,93 +208,85 @@ class _EngineBase:
                 "file rejected to prevent resource exhaustion"
             )
             logger.error("Skill file rejected: %s: %s", filepath, reason)
-            _record_failure(filepath, reason)
-            return
+            self._record_failure(filepath, reason)
+            return None
+        return og_file
 
-        self._files[str(filepath)] = og_file
-        file_stem = filepath.stem
+    def _rejected_node(self, filepath: Path, qualified_id: str, node: OGNode) -> bool:
+        """Return True, after logging and recording why, when a node must not be indexed."""
+        # Hard collision guard: same stem+name from two different files means
+        # the library has an unresolvable ambiguity, so log an error.
+        if qualified_id in self._nodes:
+            existing = self._nodes[qualified_id]
+            logger.error(
+                "Node ID collision: '%s' already loaded from '%s'; "
+                "ignoring duplicate from '%s'. Rename one of the nodes.",
+                qualified_id,
+                existing.source_file,
+                filepath,
+            )
+            self._record_failure(
+                filepath,
+                f"collision: '{qualified_id}' already loaded from '{existing.source_file}'",
+            )
+            return True
 
-        for node in og_file.nodes:
-            qualified_id = f"{file_stem}:{node.name}"
+        # Deferred import keeps startup fast and avoids circular deps.
+        from hachi.core.security import scan as _guard_scan
 
-            # Hard collision guard: same stem+name from two different files means
-            # the library has an unresolvable ambiguity, so log an error.
-            if qualified_id in self._nodes:
-                existing = self._nodes[qualified_id]
-                logger.error(
-                    "Node ID collision: '%s' already loaded from '%s'; "
-                    "ignoring duplicate from '%s'. Rename one of the nodes.",
-                    qualified_id,
-                    existing.source_file,
-                    filepath,
-                )
-                _record_failure(
-                    filepath,
-                    f"collision: '{qualified_id}' already loaded from '{existing.source_file}'",
-                )
-                continue
+        # Screen ::full and ::dense content before indexing.
+        # ::code and ::assertion blocks are deliberately NOT evaluated here;
+        # they remain inert text. Only the prose blocks that reach the LLM
+        # context window need scanning.
+        combined_prose = "\n".join(filter(None, [node.full, node.dense, node.summary]))
+        if not combined_prose:
+            return False
+        is_safe, threat_id = _guard_scan(combined_prose)
+        if is_safe:
+            return False
+        logger.warning(
+            "Skill node '%s' in '%s' flagged by guard scan (%s); "
+            "node quarantined and will not be served to the LLM.",
+            node.name,
+            filepath,
+            threat_id,
+        )
+        self._record_failure(
+            filepath,
+            f"node '{node.name}' quarantined: guard scan flagged '{threat_id}'",
+        )
+        return True
 
-            # Screen ::full and ::dense content before indexing.
-            # ::code and ::assertion blocks are deliberately NOT evaluated here;
-            # they remain inert text. Only the prose blocks that reach the LLM
-            # context window need scanning.
-            combined_prose = "\n".join(filter(None, [node.full, node.dense, node.summary]))
-            if combined_prose:
-                is_safe, threat_id = _guard_scan(combined_prose)
-                if not is_safe:
-                    logger.warning(
-                        "Skill node '%s' in '%s' flagged by guard scan (%s); "
-                        "node quarantined and will not be served to the LLM.",
-                        node.name,
-                        filepath,
-                        threat_id,
-                    )
-                    _record_failure(
-                        filepath,
-                        f"node '{node.name}' quarantined: guard scan flagged '{threat_id}'",
-                    )
-                    # Mark on the node object so callers can inspect it, but do NOT
-                    # add it to the searchable index.
-                    object.__setattr__(node, "_quarantined", True) if False else None
-                    # Use model_copy to tag the node as quarantined without mutation.
-                    node = node.model_copy(
-                        update={
-                            "warning": (
-                                f"[QUARANTINED: {threat_id}] "
-                                + (node.warning or "Node blocked by security scan.")
-                            )
-                        }
-                    )
-                    # Store in _files for doctor inspection but skip the search index.
-                    continue
+    def _index_node(self, qualified_id: str, node: OGNode) -> None:
+        """Add a node to the name, keyword, and BM25 indexes."""
+        self._nodes[qualified_id] = node
 
-            self._nodes[qualified_id] = node
+        # Bare-name index for unambiguous backward-compat resolution
+        if node.name not in self._bare_name_index:
+            self._bare_name_index[node.name] = []
+        self._bare_name_index[node.name].append(qualified_id)
 
-            # Bare-name index for unambiguous backward-compat resolution
-            if node.name not in self._bare_name_index:
-                self._bare_name_index[node.name] = []
-            self._bare_name_index[node.name].append(qualified_id)
+        # Index every keyword → qualified ID for fast lookup
+        for kw in node.keywords:
+            kw_lower = kw.lower()
+            if kw_lower not in self._keyword_index:
+                self._keyword_index[kw_lower] = []
+            if qualified_id not in self._keyword_index[kw_lower]:
+                self._keyword_index[kw_lower].append(qualified_id)
 
-            # Index every keyword → qualified ID for fast lookup
-            for kw in node.keywords:
-                kw_lower = kw.lower()
-                if kw_lower not in self._keyword_index:
-                    self._keyword_index[kw_lower] = []
-                if qualified_id not in self._keyword_index[kw_lower]:
-                    self._keyword_index[kw_lower].append(qualified_id)
+        # BM25 token index: tokenize name + keywords, track DF and doc length
+        bm25_text = node.name.replace("_", " ") + " " + " ".join(node.keywords)
+        tokens = _tokenize(bm25_text)
+        self._doc_len[qualified_id] = len(tokens)
+        unique_tokens_this_doc: set[str] = set()
+        for tok in tokens:
+            self._token_index.setdefault(tok, []).append(qualified_id)
+            if tok not in unique_tokens_this_doc:
+                self._df[tok] = self._df.get(tok, 0) + 1
+                unique_tokens_this_doc.add(tok)
 
-            # BM25 token index: tokenize name + keywords, track DF and doc length
-            bm25_text = node.name.replace("_", " ") + " " + " ".join(node.keywords)
-            tokens = _tokenize(bm25_text)
-            self._doc_len[qualified_id] = len(tokens)
-            unique_tokens_this_doc: set[str] = set()
-            for tok in tokens:
-                self._token_index.setdefault(tok, []).append(qualified_id)
-                if tok not in unique_tokens_this_doc:
-                    self._df[tok] = self._df.get(tok, 0) + 1
-                    unique_tokens_this_doc.add(tok)
-
-        # Also index keywords from ::index entries for file-level routing
+    def _index_entry_keywords(self, og_file: OGFile, file_stem: str) -> None:
+        """Index the keywords of a file's ::index entries for file-level routing."""
         for entry in og_file.index:
             # Index entries may reference bare names; qualify them if possible
             entry_qid = f"{file_stem}:{entry.node_id}"
@@ -298,9 +305,6 @@ class _EngineBase:
                             self._token_index.setdefault(tok, []).append(entry_qid)
                             self._df[tok] = self._df.get(tok, 0) + 1
                             self._doc_len[entry_qid] = self._doc_len.get(entry_qid, 0) + 1
-
-        # Mark the sorted-token cache as stale so the next search() rebuilds it.
-        self._sorted_tokens_dirty = True
 
     @property
     def failed_files(self) -> list[tuple[Path, str]]:
@@ -400,7 +404,8 @@ class _EngineBase:
                     self._usage_path.read_text(encoding="utf-8")
                 )
                 return usage
-        except Exception:
+        except (OSError, ValueError, RecursionError):
+            # An unreadable file, or JSON that is invalid or too deeply nested.
             # BB-51: quarantine the unparseable file BEFORE returning the empty
             # default, so the next _save_usage() can't silently clobber it.
             logger.warning("Failed to load skill usage DB, starting fresh")
