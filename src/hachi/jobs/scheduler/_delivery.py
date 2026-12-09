@@ -103,12 +103,19 @@ def deliver_result(schedule: Schedule, result: str) -> None:
                 resp.status_code,
                 schedule.schedule_id,
             )
-        except Exception as exc:
+        except httpx.HTTPError as exc:
             logger.error(
                 "deliver_result: webhook POST to %s failed for schedule %s: %s",
                 url,
                 schedule.schedule_id,
                 exc,
+            )
+        except Exception:
+            # A boundary: raising would leave the schedule due, so its task would run again.
+            logger.exception(
+                "deliver_result: webhook POST to %s failed for schedule %s on an unexpected error",
+                url,
+                schedule.schedule_id,
             )
         return
 

@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta, timezone
-from typing import Any
+from datetime import UTC, datetime, timedelta, tzinfo
 
 from hachi.core.config import resolve_tzinfo
 
@@ -14,8 +13,8 @@ _FIELD_BOUNDS = [(0, 59), (0, 23), (1, 31), (1, 12), (0, 7)]  # min hr dom mon d
 def _parse_cron_field(field_expr: str, lo: int, hi: int) -> set[int]:
     """Expand a single cron field into the concrete set of values it matches."""
     values: set[int] = set()
-    for part in field_expr.split(","):
-        part = part.strip()
+    for raw_part in field_expr.split(","):
+        part = raw_part.strip()
         if not part:
             continue
         step = 1
@@ -68,7 +67,7 @@ def cron_matches(expr: str, dt: datetime) -> bool:
     dom_full = dom == set(range(1, 32))
     # dow is unrestricted only when it covers every weekday (Sun-Sat); `*` expands
     # to {0..7}, so test superset of {0..6} (a lone {7} is Sunday-only, NOT full).
-    dow_full = set(range(0, 7)) <= dow
+    dow_full = set(range(7)) <= dow
     dom_ok = dt.day in dom
     dow_ok = cron_dow in dow or (7 in dow and cron_dow == 0)
     if dom_full and dow_full:
@@ -80,7 +79,7 @@ def cron_matches(expr: str, dt: datetime) -> bool:
     return dom_ok or dow_ok
 
 
-def _resolve_tz(tz_name: str) -> timezone | Any:
+def _resolve_tz(tz_name: str) -> tzinfo:
     """Resolve a timezone name to a :class:`datetime.timezone` or ``ZoneInfo`` instance.
 
     Accepts:

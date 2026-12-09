@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import operator
 import threading
 import uuid
 from datetime import datetime, timedelta
@@ -24,6 +25,66 @@ logger = logging.getLogger(__name__)
 # long enough to absorb retry storms, short enough that an intentional re-creation much
 # later is still honored.
 _DEDUP_WINDOW_SECONDS = 60.0
+
+# The fields that make two schedules the same request: they differ if any of these do.
+_identity = operator.attrgetter(
+    "name",
+    "task",
+    "kind",
+    "run_at",
+    "interval_seconds",
+    "cron",
+    "timezone",
+    "deliver_to",
+    "webhook_url",
+    "condition_skill",
+)
+
+
+def _log_missed_runs(schedule: Schedule, now: datetime) -> None:
+    """Log how many interval or cron occurrences a late fire collapses into one."""
+    if not schedule.next_run or schedule.kind not in (ScheduleKind.INTERVAL, ScheduleKind.CRON):
+        return
+    scheduled_at = _parse_dt(schedule.next_run)
+    if schedule.kind == ScheduleKind.INTERVAL and schedule.interval_seconds:
+        elapsed = max(0.0, (now - scheduled_at).total_seconds())
+        missed = int(elapsed // schedule.interval_seconds)
+        if missed > 0:
+            logger.info(
+                "Schedule %s (%s): collapsed %d missed interval occurrence(s) into one "
+                "catch-up run (interval=%ds, overdue by %.1fs).",
+                schedule.schedule_id,
+                schedule.name,
+                missed,
+                schedule.interval_seconds,
+                elapsed,
+            )
+    elif schedule.kind == ScheduleKind.CRON and schedule.cron:
+        # Count missed cron occurrences by walking forward from scheduled_at.
+        missed = 0
+        try:
+            probe = scheduled_at
+            while True:
+                nxt_probe = cron_next(schedule.cron, probe, tz_name=schedule.timezone)
+                if nxt_probe > now:
+                    break
+                missed += 1
+                probe = nxt_probe
+                if missed >= 1440:  # safety: don't iterate forever
+                    break
+        except Exception:  # noqa: BLE001 - the count is only logged; it must not stop the advance
+            logger.debug(
+                "Could not count missed runs of schedule %s", schedule.schedule_id, exc_info=True
+            )
+        if missed > 0:
+            logger.info(
+                "Schedule %s (%s): collapsed %d missed cron occurrence(s) into one "
+                "catch-up run (expr=%r).",
+                schedule.schedule_id,
+                schedule.name,
+                missed,
+                schedule.cron,
+            )
 
 
 class Scheduler:
@@ -52,7 +113,7 @@ class Scheduler:
     occur if callers invoke :meth:`tick` from two threads).
     """
 
-    def __init__(self, store: ScheduleStore):
+    def __init__(self, store: ScheduleStore) -> None:
         self._store = store
         self._schedules: dict[str, Schedule] = {s.schedule_id: s for s in store.load()}
 
@@ -74,7 +135,7 @@ class Scheduler:
 
     # ---- mutations ----
 
-    def add(
+    def add(  # noqa: PLR0913 - one keyword per schedule field, which callers pass by name
         self,
         *,
         name: str,
@@ -93,26 +154,6 @@ class Scheduler:
         now = now or _now()
         kind = ScheduleKind(kind)
         self._validate(kind, run_at, interval_seconds, cron)
-        # Idempotency: a retried create with the same logical identity inside
-        # the dedup window returns the existing schedule rather than a duplicate. Scanning
-        # the live store keeps the dedup record and the source of truth in sync (no parallel
-        # bookkeeping that could drift from what is actually scheduled).
-        duplicate = self._find_recent_duplicate(
-            name=name,
-            task=task,
-            kind=kind,
-            run_at=run_at,
-            interval_seconds=interval_seconds,
-            cron=cron,
-            timezone=timezone,
-            deliver_to=deliver_to,
-            webhook_url=webhook_url,
-            condition_skill=condition_skill,
-            now=now,
-            window_seconds=dedup_window_seconds,
-        )
-        if duplicate is not None:
-            return duplicate
         schedule = Schedule(
             schedule_id=str(uuid.uuid4()),
             name=name,
@@ -127,6 +168,15 @@ class Scheduler:
             condition_skill=condition_skill,
             created_at=now.isoformat(),
         )
+        # Idempotency: a retried create with the same logical identity inside
+        # the dedup window returns the existing schedule rather than a duplicate. Scanning
+        # the live store keeps the dedup record and the source of truth in sync (no parallel
+        # bookkeeping that could drift from what is actually scheduled).
+        duplicate = self._find_recent_duplicate(
+            schedule, now=now, window_seconds=dedup_window_seconds
+        )
+        if duplicate is not None:
+            return duplicate
         nxt = schedule.compute_next(after=now - timedelta(seconds=1))
         schedule.next_run = nxt.isoformat() if nxt else None
         self._schedules[schedule.schedule_id] = schedule
@@ -134,20 +184,7 @@ class Scheduler:
         return schedule
 
     def _find_recent_duplicate(
-        self,
-        *,
-        name: str,
-        task: str,
-        kind: ScheduleKind,
-        run_at: str | None,
-        interval_seconds: int | None,
-        cron: str | None,
-        timezone: str,
-        deliver_to: str,
-        webhook_url: str | None,
-        condition_skill: str | None,
-        now: datetime,
-        window_seconds: float,
+        self, candidate: Schedule, *, now: datetime, window_seconds: float
     ) -> Schedule | None:
         """Return a schedule with the same identity created in the last window, or None.
 
@@ -159,21 +196,9 @@ class Scheduler:
         """
         if window_seconds <= 0:
             return None
+        identity = _identity(candidate)
         for s in self._schedules.values():
-            if (
-                s.name == name
-                and s.task == task
-                and s.kind == kind
-                and s.run_at == run_at
-                and s.interval_seconds == interval_seconds
-                and s.cron == cron
-                and s.timezone == timezone
-                and s.deliver_to == deliver_to
-                and s.webhook_url == webhook_url
-                and s.condition_skill == condition_skill
-            ):
-                if not s.created_at:
-                    continue
+            if _identity(s) == identity and s.created_at:
                 age = abs((now - _parse_dt(s.created_at)).total_seconds())
                 if age <= window_seconds:
                     return s
@@ -186,7 +211,7 @@ class Scheduler:
             return True
         return False
 
-    def set_enabled(self, schedule_id: str, enabled: bool) -> bool:
+    def set_enabled(self, schedule_id: str, *, enabled: bool) -> bool:
         s = self._schedules.get(schedule_id)
         if not s:
             return False
@@ -201,47 +226,7 @@ class Scheduler:
         we log how many occurrences were implicitly skipped so operators can see
         that the scheduler is collapsing missed runs rather than silently losing them.
         """
-        # Calculate and log missed occurrences before advancing.
-        if schedule.next_run and schedule.kind in (ScheduleKind.INTERVAL, ScheduleKind.CRON):
-            scheduled_at = _parse_dt(schedule.next_run)
-            if schedule.kind == ScheduleKind.INTERVAL and schedule.interval_seconds:
-                elapsed = max(0.0, (now - scheduled_at).total_seconds())
-                missed = int(elapsed // schedule.interval_seconds)
-                if missed > 0:
-                    logger.info(
-                        "Schedule %s (%s): collapsed %d missed interval occurrence(s) into one "
-                        "catch-up run (interval=%ds, overdue by %.1fs).",
-                        schedule.schedule_id,
-                        schedule.name,
-                        missed,
-                        schedule.interval_seconds,
-                        elapsed,
-                    )
-            elif schedule.kind == ScheduleKind.CRON and schedule.cron:
-                # Count missed cron occurrences by walking forward from scheduled_at.
-                missed = 0
-                try:
-                    probe = scheduled_at
-                    while True:
-                        nxt_probe = cron_next(schedule.cron, probe, tz_name=schedule.timezone)
-                        if nxt_probe > now:
-                            break
-                        missed += 1
-                        probe = nxt_probe
-                        if missed >= 1440:  # safety: don't iterate forever
-                            break
-                except Exception:
-                    pass
-                if missed > 0:
-                    logger.info(
-                        "Schedule %s (%s): collapsed %d missed cron occurrence(s) into one "
-                        "catch-up run (expr=%r).",
-                        schedule.schedule_id,
-                        schedule.name,
-                        missed,
-                        schedule.cron,
-                    )
-
+        _log_missed_runs(schedule, now)
         schedule.last_run = now.isoformat()
         schedule.run_count += 1
         if schedule.kind == ScheduleKind.ONCE:
@@ -296,18 +281,23 @@ class Scheduler:
                             schedule.condition_skill,
                         )
                         continue
-                except Exception as cond_err:
+                except Exception as cond_err:  # noqa: BLE001 - a failing condition skips this tick
                     logger.warning(
                         "Schedule %s condition evaluation failed: %s",
                         schedule.schedule_id,
                         cond_err,
+                        exc_info=True,
                     )
                     continue
             try:
                 fire(schedule)
-            except Exception as e:
+            except Exception as e:  # a boundary: a failed fire stays due, and the rest still run
                 logger.error(
-                    "Schedule %s (%s) fire failed: %s", schedule.schedule_id, schedule.name, e
+                    "Schedule %s (%s) fire failed: %s",
+                    schedule.schedule_id,
+                    schedule.name,
+                    e,
+                    exc_info=True,
                 )
                 continue
             self.mark_fired(schedule, now)
@@ -391,7 +381,7 @@ class ScheduleRunner:
         scheduler: Scheduler,
         fire: Callable[[Schedule], None],
         tick_interval_seconds: int = 30,
-    ):
+    ) -> None:
         self._scheduler = scheduler
         self._fire = fire
         self._interval = tick_interval_seconds
