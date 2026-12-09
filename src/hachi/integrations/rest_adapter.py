@@ -191,15 +191,17 @@ def _split_payload(
 
 def _pin_to_resolved_ip(
     url: str, net_result: ValidationResult | None, headers: Mapping[str, Any]
-) -> tuple[str, Mapping[str, Any]]:
-    """Return the URL and headers to connect with, pinned to the IP validated for *url*.
+) -> tuple[str, Mapping[str, Any], dict[str, str]]:
+    """Return the URL, headers, and request extensions pinned to the IP validated for *url*.
 
     DNS pinning: the request goes to an IP that validation resolved, instead of
     letting httpx resolve the hostname again, which closes the DNS-rebinding
-    window. A Host header names the original host for virtual hosting.
+    window. A Host header names the original host for virtual hosting, and the
+    ``sni_hostname`` extension names it for TLS, so the certificate is checked
+    against the host rather than the IP (BB-190).
     """
     if net_result is None or not net_result.resolved_ips:
-        return url, headers
+        return url, headers, {}
     parsed = urlparse(url)
     pinned_ip = next(iter(net_result.resolved_ips))
     # Format IPv6 addresses with brackets as required by RFC 2732.
@@ -209,7 +211,8 @@ def _pin_to_resolved_ip(
         headers = {**headers, "Host": parsed.hostname or ""}
     port = parsed.port
     netloc = f"{ip_host}:{port}" if port else ip_host
-    return parsed._replace(netloc=netloc).geturl(), headers
+    extensions = {"sni_hostname": parsed.hostname} if parsed.hostname else {}
+    return parsed._replace(netloc=netloc).geturl(), headers, extensions
 
 
 def _render_response(response: httpx.Response, url: str, fields: str | None) -> str:
@@ -258,7 +261,9 @@ def _send_pinned(
 ) -> str:
     """Send *request* to the validated IP and return the tool result or the error."""
     try:
-        connect_url, headers = _pin_to_resolved_ip(request.url, net_result, request.headers)
+        connect_url, headers, extensions = _pin_to_resolved_ip(
+            request.url, net_result, request.headers
+        )
 
         # follow_redirects=False is explicit: a 3xx to an internal host is a
         # classic SSRF bypass of the public-host check. DNS-rebinding
@@ -270,6 +275,7 @@ def _send_pinned(
                 headers=headers,
                 params=request.params,
                 json=request.body,
+                extensions=extensions,
             )
             response.raise_for_status()
             return _render_response(response, request.url, fields)

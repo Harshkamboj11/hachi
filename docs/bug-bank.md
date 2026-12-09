@@ -2259,6 +2259,16 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: engine code logs and never prints; a command's `--json` test should run the real code that runs under the command, not a mock of it.
 - Locked by: `tests/test_google_auth_cmd.py::TestGoogleAuthJsonStdout::test_json_stdout_is_only_the_result_when_the_token_refreshes`.
 
+### BB-190: HTTPS REST tools failed certificate checks after DNS pinning
+
+- Symptom: a `.og` `::api` tool with an `https://` endpoint failed with `Request Error: [SSL: CERTIFICATE_VERIFY_FAILED] ... IP address mismatch` whenever the outbound guard resolved the host, which it does unless `HACHI_REST_ALLOW_PRIVATE` is set.
+- Root cause: to close the DNS-rebinding window, `UniversalRestAdapter` in `src/hachi/integrations/rest_adapter.py` connects to the IP the guard resolved and sends a Host header naming the original host.
+  The httpcore library takes the TLS server name from the URL's host unless the request carries the `sni_hostname` extension, so TLS checked the certificate against the IP, and API certificates name hosts, not IPs.
+  The adapter's tests either allowed private hosts, which skips pinning, or replaced `httpx.Client`, so no test sent a pinned HTTPS request.
+- Fix: `_pin_to_resolved_ip` also returns `{"sni_hostname": <original host>}`, and the request passes it as an extension, so TLS verifies the certificate against the host while the connection still goes to the pinned IP.
+- Avoid: when you connect to an IP in place of a hostname, set the TLS server name to the hostname; a Host header covers HTTP only.
+- Locked by: `tests/unit/integrations/test_rest_pinning.py::test_a_pinned_https_request_names_the_host_for_tls`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
