@@ -51,15 +51,13 @@ def _google_services(approver: ActionApprover | None) -> tuple[IntegrationServic
 def _slack_services(_approver: ActionApprover | None) -> tuple[IntegrationService, ...]:
     from hachi.integrations.slack import SlackChat, SlackWorkspace
 
-    # SlackService.__init__ is unannotated until the integrations findings are cleared.
-    return (SlackChat(), SlackWorkspace())  # type: ignore[no-untyped-call]
+    return (SlackChat(), SlackWorkspace())
 
 
 def _notion_services(_approver: ActionApprover | None) -> tuple[IntegrationService, ...]:
     from hachi.integrations.notion import NotionDatabases, NotionPages
 
-    # NotionService.__init__ is unannotated until the integrations findings are cleared.
-    return (NotionPages(), NotionDatabases())  # type: ignore[no-untyped-call]
+    return (NotionPages(), NotionDatabases())
 
 
 def _setup_hint(name: str) -> str:
