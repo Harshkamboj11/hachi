@@ -779,7 +779,7 @@ class AgentSession:
         """Enable or disable a schedule. Returns True if updated."""
         if self._scheduler is None:
             return False
-        return self._scheduler.set_enabled(schedule_id, enabled)
+        return self._scheduler.set_enabled(schedule_id, enabled=enabled)
 
     def run_schedule_now(self, schedule_id: str) -> bool:
         """Force-trigger a schedule immediately (Work screen "Run now").
