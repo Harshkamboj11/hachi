@@ -31,6 +31,8 @@ class WhatsAppAdapter(ChannelAdapter):
     This adapter only handles outbound sends.
     """
 
+    name = "whatsapp"
+
     def __init__(self, sender: WhatsAppSender | None = None) -> None:
         self._sender = sender or WhatsAppSender.from_env()
 
@@ -139,8 +141,8 @@ def parse_twilio_webhook(body: bytes) -> list[InboundMessage]:
 # Webhook HTTP server (stdlib only, no external deps)
 # ---------------------------------------------------------------------------
 
-# Dispatcher: receives an InboundMessage, returns reply text (or "").
-WebhookDispatcher = Callable[[InboundMessage], str]
+# Dispatcher: receives each allowed InboundMessage; its return value is ignored.
+WebhookDispatcher = Callable[[InboundMessage], object]
 
 
 class _WhatsAppRequestHandler(http.server.BaseHTTPRequestHandler):
