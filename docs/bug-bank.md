@@ -2229,6 +2229,16 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: don't use `cast` plus `except Exception` as a type check; check the type, and pass the object a widget belongs to rather than whatever screen is on top.
 - Locked by: `tests/unit/tui/cockpit/test_chat_approval_modal.py::test_an_approval_that_arrives_under_another_overlay_can_still_be_decided`.
 
+### BB-187: Skill search ordered tied results differently in each process
+
+- Symptom: the same skills and the same query could list tied results in a different order from one run to the next.
+  Over the bundled skills, 55 of 470 queries changed order between two hash seeds, so the skills an agent saw first, and the `search_skills` results a benchmark recorded, depended on the process.
+- Root cause: `SkillEngine.search` in `src/hachi/og_engine/engine/_search.py` sorted by score, then by `::traverse` priority, and nothing else.
+  Results tied on both kept the order of the `scores` dict, which was built from a set of node ids, whose order follows string hashing and changes with `PYTHONHASHSEED`.
+- Fix: the sort key ends with the qualified node id, so tied results always come back in the same order.
+- Avoid: when a sort can tie, end its key with a stable unique field; never let set or dict-from-set order reach output.
+- Locked by: `tests/unit/og_engine/test_search_order.py`, which checks the tie order and runs the search under four hash seeds in separate processes.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

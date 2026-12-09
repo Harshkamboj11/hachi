@@ -1,5 +1,6 @@
 """Write, import, and export ``.og`` skills, and hot-load what is written."""
 
+import contextlib
 import logging
 import os
 import re
@@ -23,6 +24,45 @@ from hachi.og_engine.serializer import index_entry_for_node, serialize_og_file
 from hachi.og_engine.skill_md import skill_md_to_og
 
 logger = logging.getLogger(__name__)
+
+
+def _promote_if_lint_clean(path: Path, serialized: str, slug: str) -> list[str]:
+    """Write a skill file atomically, unless it fails lint.
+
+    The text goes to a sibling temp file, which is linted BEFORE it replaces
+    ``path``, so "lint bounds what the agent may write" holds for save_skill:
+    linting only after the write would let a lint-invalid skill (e.g. no ::dense
+    block) land on disk and get hot-loaded. A crash mid-write can't leave a
+    truncated or corrupt .og file either.
+
+    Returns:
+        The lint errors that rejected the skill, or an empty list once it is written.
+    """
+    tmp_fd, tmp_path_str = tempfile.mkstemp(prefix=f"_{slug}_", suffix=".og.tmp", dir=path.parent)
+    tmp_path = Path(tmp_path_str)
+    tmp_fd_closed = False
+    try:
+        with os.fdopen(tmp_fd, "w", encoding="utf-8") as fh:
+            fh.write(serialized)
+            tmp_fd_closed = True  # os.fdopen context manager closed the fd
+
+        pre_report = lint_og_file(tmp_path_str)
+        pre_errors = [i for i in pre_report["issues"] if i["level"] == "error"]
+        if pre_errors:
+            tmp_path.unlink(missing_ok=True)
+            return [f"{i['code']}: {i['message']}" for i in pre_errors]
+
+        tmp_path.replace(path)
+    except Exception:
+        # Ensure the raw fd is closed before we try to unlink on Windows.
+        if not tmp_fd_closed:
+            with contextlib.suppress(OSError):
+                os.close(tmp_fd)
+        # Best-effort cleanup: remove the temp file if replace failed.
+        with contextlib.suppress(OSError):
+            tmp_path.unlink(missing_ok=True)
+        raise
+    return []
 
 
 class _AuthoringMixin(_EngineBase):
@@ -49,7 +89,7 @@ class _AuthoringMixin(_EngineBase):
         count = estimate_tokens(dense)
         return count <= DENSE_TOKEN_BUDGET, count
 
-    def upsert_skill(
+    def upsert_skill(  # noqa: PLR0913 - one keyword per skill field, which save_skill passes by name
         self,
         *,
         name: str,
@@ -134,30 +174,9 @@ class _AuthoringMixin(_EngineBase):
         )
 
         today = datetime.now(UTC).date().isoformat()
-        if is_update:
-            existing = parse_og_file(str(path))
-            changelog = list(existing.changelog)
-            changelog.append(
-                OGChangelogEntry(
-                    date=today,
-                    action="updated",
-                    target=f"node[{slug}]",
-                    description=reason or "refined by agent",
-                )
-            )
-            version = self._bump_patch(existing.meta.version or "1.0.0")
-            created = existing.meta.created or today
-        else:
-            changelog = [
-                OGChangelogEntry(
-                    date=today,
-                    action="added",
-                    target=f"node[{slug}]",
-                    description=reason or "authored by agent",
-                )
-            ]
-            version = "1.0.0"
-            created = today
+        changelog, version, created = self._revision(
+            path, is_update=is_update, slug=slug, reason=reason, today=today
+        )
 
         meta = OGFileMeta(
             title=name,
@@ -177,46 +196,13 @@ class _AuthoringMixin(_EngineBase):
         )
 
         serialized = serialize_og_file(og)
-
-        # Atomic write: serialize to a sibling temp file then os.replace so a
-        # crash mid-write cannot leave a truncated/corrupt .og file on disk.
-        tmp_fd, tmp_path_str = tempfile.mkstemp(
-            prefix=f"_{slug}_", suffix=".og.tmp", dir=path.parent
-        )
-        _tmp_fd_closed = False
-        try:
-            with os.fdopen(tmp_fd, "w", encoding="utf-8") as fh:
-                fh.write(serialized)
-                _tmp_fd_closed = True  # os.fdopen context manager closed the fd
-
-            # Lint the tmp file BEFORE promoting it, so "lint bounds what the agent
-            # may write" is enforced for save_skill. Linting only after the write
-            # would let a lint-invalid skill (e.g. no ::dense block) land on disk
-            # and get hot-loaded. Reject on any lint error instead.
-            pre_report = lint_og_file(tmp_path_str)
-            pre_errors = [i for i in pre_report["issues"] if i["level"] == "error"]
-            if pre_errors:
-                Path(tmp_path_str).unlink(missing_ok=True)
-                return {
-                    "status": "rejected",
-                    "reason": "skill failed lint validation",
-                    "lint_errors": [f"{i['code']}: {i['message']}" for i in pre_errors],
-                }
-
-            os.replace(tmp_path_str, path)
-        except Exception:
-            # Ensure the raw fd is closed before we try to unlink on Windows.
-            if not _tmp_fd_closed:
-                try:
-                    os.close(tmp_fd)
-                except OSError:
-                    pass
-            # Best-effort cleanup: remove the temp file if replace failed.
-            try:
-                Path(tmp_path_str).unlink(missing_ok=True)
-            except OSError:
-                pass
-            raise
+        lint_errors = _promote_if_lint_clean(path, serialized, slug)
+        if lint_errors:
+            return {
+                "status": "rejected",
+                "reason": "skill failed lint validation",
+                "lint_errors": lint_errors,
+            }
 
         self.load_file(path)  # hot-load so the skill is usable immediately
 
@@ -230,7 +216,7 @@ class _AuthoringMixin(_EngineBase):
                 summary=reason or ("updated" if is_update else "created"),
                 skills_dir=target_dir,
             )
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001 - history is best-effort; the skill is saved
             logger.warning("og_history: failed to record version for %r: %s", slug, exc)
 
         # Lint the just-written skill and surface advisory feedback so the agent
@@ -254,6 +240,40 @@ class _AuthoringMixin(_EngineBase):
         if advisories:
             result["lint_advisories"] = advisories
         return result
+
+    def _revision(
+        self, path: Path, *, is_update: bool, slug: str, reason: str, today: str
+    ) -> tuple[list[OGChangelogEntry], str, str]:
+        """Return the changelog, version, and created date for a skill being written.
+
+        A refinement appends an ``updated`` entry to the existing changelog and bumps
+        the patch version; a new skill starts at 1.0.0 with an ``added`` entry.
+        """
+        if is_update:
+            existing = parse_og_file(str(path))
+            changelog = list(existing.changelog)
+            changelog.append(
+                OGChangelogEntry(
+                    date=today,
+                    action="updated",
+                    target=f"node[{slug}]",
+                    description=reason or "refined by agent",
+                )
+            )
+            return (
+                changelog,
+                self._bump_patch(existing.meta.version or "1.0.0"),
+                existing.meta.created or today,
+            )
+        changelog = [
+            OGChangelogEntry(
+                date=today,
+                action="added",
+                target=f"node[{slug}]",
+                description=reason or "authored by agent",
+            )
+        ]
+        return changelog, "1.0.0", today
 
     @staticmethod
     def _bump_patch(version: str) -> str:

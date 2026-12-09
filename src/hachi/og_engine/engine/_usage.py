@@ -21,8 +21,8 @@ class _UsageMixin(_EngineBase):
             self._usage_last_flush = time.monotonic()
         try:
             atomic_write_json(self._usage_path, snapshot)
-        except Exception:
-            logger.warning("Failed to persist skill usage DB")
+        except (OSError, ValueError):
+            logger.warning("Failed to persist skill usage DB", exc_info=True)
 
     def record_use(self, name: str) -> None:
         """Record a skill load event. Called by the execution loop on load_skill.
