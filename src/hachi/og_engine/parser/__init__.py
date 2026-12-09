@@ -43,6 +43,7 @@ Node-Level Tags (parsed within each ::node block):
 """
 
 import re
+from pathlib import Path
 
 from hachi.og_engine.parser._blocks import (
     _parse_changelog,
@@ -81,8 +82,7 @@ def parse_og_file(filepath: str) -> OGFile:
     Returns:
         An OGFile object containing all parsed metadata, index, and nodes.
     """
-    with open(filepath, encoding="utf-8") as f:
-        raw_text = f.read()
+    raw_text = Path(filepath).read_text(encoding="utf-8")
 
     # Split the file into individual node sections
     node_splits = NODE_PATTERN.split(raw_text)
