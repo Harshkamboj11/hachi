@@ -2286,6 +2286,14 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: never test path containment with string prefixes; use `Path.is_relative_to` or `relative_to` on resolved paths.
 - Locked by: `tests/unit/integrations/test_google_drive_upload.py::test_a_symlink_into_a_sibling_folder_with_the_same_prefix_is_refused` (needs an OS account that can create symlinks, so it runs on CI's Linux and macOS jobs).
 
+### BB-193: Telegram setup promised open access while the bot refused everyone
+
+- Symptom: `hachi channel telegram --setup` said a blank allowlist allows anyone, and a run with no allowlist warned that anyone could use the agent, yet the bot answered every sender with "You're not authorized to use this assistant."
+- Root cause: `ChannelRouter` in `src/hachi/channels/router.py` fails closed when no allowlist is given, unless the caller passes `allow_all_when_no_allowlist=True`, which `src/hachi/cli/commands/channel.py` never does; the CLI text described the opposite policy.
+- Fix: setup asks again until you enter at least one chat id, and a run with no allowlist says the bot answers nobody and how to find your chat id; the router stays fail-closed.
+- Avoid: when you describe an access policy in a prompt or warning, take it from the code that enforces it, and test the text against that code.
+- Locked by: `tests/test_telegram_setup.py::TestChannelTelegramSetupCmd::test_setup_asks_again_until_an_allowlist_is_given` and `::test_run_without_an_allowlist_says_the_bot_answers_nobody`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
