@@ -978,7 +978,7 @@ Additionally the retry path called `update_status(PENDING)` which for SQLiteJobQ
 
 Changed.
 
-*`src/hachi/jobs/queue.py`*
+*`src/hachi/jobs/queue/`*
 - Added `DEAD_LETTER = "dead_letter"` to `JobStatus`, meaning retry-exhausted but handler exists; re-driveable.
 - Retry path (`execute_one`): changed `update_status(PENDING)` call to `update_attempt()` for SQLiteJobQueue (falls back to `update_status` for InMemoryJobQueue).
   This persists `attempt` and `scheduled_for` to the DB so the counter actually increments between reads.
