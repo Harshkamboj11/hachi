@@ -439,6 +439,12 @@ type = "protected"
 protected_modules = ["hachi.og_engine.parser.*"]
 allowed_importers = ["hachi.og_engine.parser"]
 
+[[tool.importlinter.contracts]]
+name = "code outside hachi.integrations.google.gmail imports only its public names"
+type = "protected"
+protected_modules = ["hachi.integrations.google.gmail.*"]
+allowed_importers = ["hachi.integrations.google.gmail"]
+
 # ---------------------------------------------------------------------------
 # deptry: the dependency check. Catches a dependency that is
 # declared-but-unused (bloat) or imported-but-undeclared (a broken extra that
