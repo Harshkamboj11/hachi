@@ -1,5 +1,6 @@
 """Parse the file-level blocks in the preamble: ::meta, ::index, ::schema, ::changelog."""
 
+import contextlib
 import re
 
 from hachi.og_engine.parser._models import OGChangelogEntry, OGFileMeta, OGIndexEntry
@@ -65,9 +66,9 @@ def _parse_index(preamble: str) -> list[OGIndexEntry]:
     if not match:
         return entries
 
-    for line in match.group(1).splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or line.startswith("::"):
+    for raw_line in match.group(1).splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith(("#", "::")):
             continue
 
         parts = [p.strip() for p in line.split("|")]
@@ -81,10 +82,8 @@ def _parse_index(preamble: str) -> list[OGIndexEntry]:
         if len(parts) >= 3:
             entry.scope = parts[2]
         if len(parts) >= 4:
-            try:
+            with contextlib.suppress(ValueError):
                 entry.confidence = float(parts[3])
-            except ValueError:
-                pass
         if len(parts) >= 5:
             entry.keywords = [kw.strip() for kw in parts[4].split(",") if kw.strip()]
 
@@ -132,9 +131,9 @@ def _parse_changelog(preamble: str) -> list[OGChangelogEntry]:
     if not match:
         return entries
 
-    for line in match.group(1).splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or line.startswith("::"):
+    for raw_line in match.group(1).splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith(("#", "::")):
             continue
 
         parts = [p.strip() for p in line.split("|")]
@@ -165,8 +164,8 @@ def _parse_key_value_block(text: str) -> dict[str, str]:
         A dictionary of parsed key-value pairs.
     """
     result: dict[str, str] = {}
-    for line in text.splitlines():
-        line = line.strip()
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
         if not line or line.startswith("#"):
             continue
 

@@ -24,6 +24,29 @@ BLOCK_PATTERN = re.compile(
 )
 
 
+# Metadata edges (->[:key=value]) that set a node field: as text, or as a comma list.
+_EDGE_TEXT_FIELDS = frozenset({"role", "scope"})
+_EDGE_LIST_FIELDS = frozenset({"keywords", "requires", "requires_auth"})
+
+# Content blocks by how their cleaned text is stored, mapped to the OGNode field.
+_TEXT_BLOCKS = {
+    "dense": "dense",
+    "full": "full",
+    "table": "table",
+    "warning": "warning",
+    "note": "note",
+    "example": "example",
+    "summary": "summary",
+}
+_KEY_VALUE_BLOCKS = {
+    "reference": "reference",
+    "traverse": "traverse",
+    "config": "config",
+    "tool": "tool_def",
+}
+_LINE_BLOCKS = {"list": "list_items", "edges": "edges", "assertion": "assertions"}
+
+
 def _parse_node_body(name: str, body: str, source_file: str) -> OGNode:
     """Parse the body text of a single node into a structured OGNode.
 
@@ -40,22 +63,7 @@ def _parse_node_body(name: str, body: str, source_file: str) -> OGNode:
         A fully populated OGNode.
     """
     node = OGNode(name=name, source_file=source_file)
-
-    # Extract all metadata edges
-    for match in EDGE_PATTERN.finditer(body):
-        key = match.group(1).strip()
-        value = match.group(2).strip()
-
-        if key == "role":
-            node.role = value
-        elif key == "scope":
-            node.scope = value
-        elif key == "keywords":
-            node.keywords = [kw.strip() for kw in value.split(",")]
-        elif key == "requires":
-            node.requires = [req.strip() for req in value.split(",")]
-        elif key == "requires_auth":
-            node.requires_auth = [req.strip() for req in value.split(",")]
+    _apply_edges(node, body)
 
     # Extract content blocks
     block_positions = [
@@ -68,74 +76,76 @@ def _parse_node_body(name: str, body: str, source_file: str) -> OGNode:
             block_content = _clean_block_content(body[end:next_start])
         else:
             block_content = _clean_block_content(body[end:])
-
-        if block_type == "dense":
-            node.dense = block_content
-        elif block_type == "full":
-            node.full = block_content
-        elif block_type == "code":
-            lang = block_arg.replace("lang=", "") if block_arg and "lang=" in block_arg else "text"
-            node.code_blocks[lang] = block_content
-        elif block_type == "list":
-            node.list_items = [line.strip() for line in block_content.splitlines() if line.strip()]
-        elif block_type == "table":
-            node.table = block_content
-        elif block_type == "warning":
-            node.warning = block_content
-        elif block_type == "note":
-            node.note = block_content
-        elif block_type == "example":
-            node.example = block_content
-        elif block_type == "summary":
-            node.summary = block_content
-        elif block_type == "reference":
-            node.reference = _parse_key_value_block(block_content)
-        elif block_type == "edges":
-            node.edges = [line.strip() for line in block_content.splitlines() if line.strip()]
-        elif block_type == "traverse":
-            node.traverse = _parse_key_value_block(block_content)
-        elif block_type == "assertion":
-            node.assertions = [line.strip() for line in block_content.splitlines() if line.strip()]
-        elif block_type == "steps":
-            # Strip existing numbering (e.g., "1. Read the code" → "Read the code")
-            raw_steps = [line.strip() for line in block_content.splitlines() if line.strip()]
-            node.steps = [re.sub(r"^\d+\.\s*", "", step) for step in raw_steps]
-        elif block_type == "config":
-            node.config = _parse_key_value_block(block_content)
-        elif block_type == "tool":
-            node.tool_def = _parse_key_value_block(block_content)
-        elif block_type == "api":
-            if block_arg:
-                api_def = _parse_key_value_block(block_content)
-                # Strict JSON validation for LLM Tool Generation
-                if "schema" in api_def:
-                    try:
-                        # Guard against deeply nested JSON before parsing.
-                        _check_json_depth(api_def["schema"])
-                        json.loads(api_def["schema"])
-                    except json.JSONDecodeError as e:
-                        raise ValueError(
-                            f"Invalid JSON schema in ::api[{block_arg}] of node '{name}': {e}"
-                        ) from e
-                if "headers" in api_def:
-                    try:
-                        # Guard against deeply nested JSON before parsing.
-                        _check_json_depth(api_def["headers"])
-                        json.loads(api_def["headers"])
-                    except json.JSONDecodeError as e:
-                        raise ValueError(
-                            f"Invalid JSON headers in ::api[{block_arg}] of node '{name}': {e}"
-                        ) from e
-
-                # Check required fields
-                if "endpoint" not in api_def:
-                    raise ValueError(f"Missing 'endpoint' in ::api[{block_arg}] of node '{name}'")
-                if "method" not in api_def:
-                    api_def["method"] = "GET"
-
-                node.api_defs[block_arg] = api_def
+        _apply_block(node, block_type, block_arg, block_content)
 
     return node
+
+
+def _apply_edges(node: OGNode, body: str) -> None:
+    """Set the node fields that the body's metadata edges declare."""
+    for match in EDGE_PATTERN.finditer(body):
+        key = match.group(1).strip()
+        value = match.group(2).strip()
+        if key in _EDGE_TEXT_FIELDS:
+            setattr(node, key, value)
+        elif key in _EDGE_LIST_FIELDS:
+            setattr(node, key, [item.strip() for item in value.split(",")])
+
+
+def _apply_block(node: OGNode, block_type: str, block_arg: str | None, content: str) -> None:
+    """Store one content block on the node; an unknown block type is ignored."""
+    if block_type in _TEXT_BLOCKS:
+        setattr(node, _TEXT_BLOCKS[block_type], content)
+    elif block_type in _KEY_VALUE_BLOCKS:
+        setattr(node, _KEY_VALUE_BLOCKS[block_type], _parse_key_value_block(content))
+    elif block_type in _LINE_BLOCKS:
+        lines = [line.strip() for line in content.splitlines() if line.strip()]
+        setattr(node, _LINE_BLOCKS[block_type], lines)
+    elif block_type == "code":
+        lang = block_arg.replace("lang=", "") if block_arg and "lang=" in block_arg else "text"
+        node.code_blocks[lang] = content
+    elif block_type == "steps":
+        # Strip existing numbering (e.g., "1. Read the code" → "Read the code")
+        raw_steps = [line.strip() for line in content.splitlines() if line.strip()]
+        node.steps = [re.sub(r"^\d+\.\s*", "", step) for step in raw_steps]
+    elif block_type == "api" and block_arg:
+        node.api_defs[block_arg] = _parse_api_block(node.name, block_arg, content)
+
+
+def _parse_api_block(name: str, block_arg: str, content: str) -> dict[str, str]:
+    """Parse an ::api[name] block, validating its JSON and requiring an endpoint.
+
+    Raises:
+        ValueError: If the schema or headers JSON is invalid or too deeply nested,
+            or the endpoint is missing.
+    """
+    api_def = _parse_key_value_block(content)
+    # Strict JSON validation for LLM Tool Generation
+    if "schema" in api_def:
+        try:
+            # Guard against deeply nested JSON before parsing.
+            _check_json_depth(api_def["schema"])
+            json.loads(api_def["schema"])
+        except json.JSONDecodeError as e:
+            raise ValueError(
+                f"Invalid JSON schema in ::api[{block_arg}] of node '{name}': {e}"
+            ) from e
+    if "headers" in api_def:
+        try:
+            # Guard against deeply nested JSON before parsing.
+            _check_json_depth(api_def["headers"])
+            json.loads(api_def["headers"])
+        except json.JSONDecodeError as e:
+            raise ValueError(
+                f"Invalid JSON headers in ::api[{block_arg}] of node '{name}': {e}"
+            ) from e
+
+    # Check required fields
+    if "endpoint" not in api_def:
+        raise ValueError(f"Missing 'endpoint' in ::api[{block_arg}] of node '{name}'")
+    if "method" not in api_def:
+        api_def["method"] = "GET"
+    return api_def
 
 
 def _clean_block_content(raw: str) -> str:
