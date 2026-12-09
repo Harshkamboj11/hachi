@@ -78,11 +78,12 @@ class _CalendarActions(GoogleService):
             "timeZone": tz_name,
         }
 
-    def create_calendar_event(
+    def create_calendar_event(  # noqa: PLR0913 - one parameter per field of the tool schema
         self,
         title: str,
         start_time_iso: str,
         end_time_iso: str,
+        *,
         description: str = "",
         create_meet_link: bool = False,
         attendees: list[str] | None = None,
@@ -185,7 +186,7 @@ class _CalendarActions(GoogleService):
 
     def find_free_time(
         self,
-        duration_minutes: int = 60,
+        duration_minutes: int = 60,  # noqa: ARG002 - in the tool schema; the reply lists busy windows
         days_ahead: int = 3,
         timezone: str = "",
     ) -> str:
@@ -301,12 +302,13 @@ class _CalendarActions(GoogleService):
         self.client.delete(f"/calendar/v3/calendars/primary/events/{event_id}")
         return f"Event {event_id} has been deleted."
 
-    def create_recurring_event(
+    def create_recurring_event(  # noqa: PLR0913 - one parameter per field of the tool schema
         self,
         title: str,
         start_time_iso: str,
         end_time_iso: str,
         recurrence_rule: str,
+        *,
         description: str = "",
         attendees: list[str] | None = None,
         create_meet_link: bool = False,
@@ -433,7 +435,7 @@ class _CalendarActions(GoogleService):
             attend_note = f" ({attendee_count} attendees)" if attendee_count else ""
             meet = " 📹" if e.get("hangoutLink") else ""
             lines.append(
-                f"{start_t}–{end_t}  {e.get('summary', 'Busy')}{attend_note}{meet}"
+                f"{start_t}–{end_t}  {e.get('summary', 'Busy')}{attend_note}{meet}"  # noqa: RUF001 - a time range
                 f"  [id={e.get('id', '')}]"
             )
         return "\n".join(lines)

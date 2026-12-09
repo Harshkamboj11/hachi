@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import base64
 import logging
+import mimetypes
+from email.message import EmailMessage
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +20,26 @@ from hachi.integrations.google.service import GoogleService
 from hachi.integrations.validators import validate_email, validate_emails
 
 logger = logging.getLogger(__name__)
+
+
+def _attach_files(msg: EmailMessage, attachment_paths: list[str]) -> str | None:
+    """Attach each file to ``msg``, or return why one was rejected.
+
+    UC-MAIL-004: size cap + symlink/traversal guard for every attachment.
+    """
+    for path_str in attachment_paths:
+        safe, result = _safe_attachment_path(path_str)
+        if not safe:
+            return f"Attachment rejected: {result}"
+        path = Path(result)  # a Path on success
+        ctype, encoding = mimetypes.guess_type(path)
+        if ctype is None or encoding is not None:
+            ctype = "application/octet-stream"
+        maintype, subtype = ctype.split("/", 1)
+        msg.add_attachment(
+            path.read_bytes(), maintype=maintype, subtype=subtype, filename=path.name
+        )
+    return None
 
 
 class _GmailActions(GoogleService):
@@ -37,9 +59,6 @@ class _GmailActions(GoogleService):
         Returns:
             A user-facing success or failure string.
         """
-        import mimetypes
-        from email.message import EmailMessage
-
         # UC-MAIL-002: validate recipient before touching the API.
         ok, val = validate_email(to)
         if not ok:
@@ -60,21 +79,8 @@ class _GmailActions(GoogleService):
         msg["To"] = to
         msg["Subject"] = subject
 
-        if attachment_paths:
-            # UC-MAIL-004: size cap + symlink/traversal guard for every attachment.
-            for path_str in attachment_paths:
-                safe, result = _safe_attachment_path(path_str)
-                if not safe:
-                    return f"Attachment rejected: {result}"
-                path = Path(result)  # a Path on success
-                ctype, encoding = mimetypes.guess_type(path)
-                if ctype is None or encoding is not None:
-                    ctype = "application/octet-stream"
-                maintype, subtype = ctype.split("/", 1)
-                with open(path, "rb") as f:
-                    msg.add_attachment(
-                        f.read(), maintype=maintype, subtype=subtype, filename=path.name
-                    )
+        if attachment_paths and (rejected := _attach_files(msg, attachment_paths)):
+            return rejected
 
         raw_msg = base64.urlsafe_b64encode(msg.as_bytes()).decode("utf-8")
         # Key on the LOGICAL message, not raw_msg: MIME boundaries are randomized when
@@ -108,39 +114,7 @@ class _GmailActions(GoogleService):
         if page_token:
             params["pageToken"] = page_token
 
-        response = self.client.get("/gmail/v1/users/me/messages", params=params)
-        messages = response.get("messages", [])
-        next_token = response.get("nextPageToken")
-
-        if not messages:
-            return "Your inbox is empty."
-
-        result = []
-        for msg in messages:
-            msg_id = msg["id"]
-            try:
-                detail_resp = self.client.get(f"/gmail/v1/users/me/messages/{msg_id}")
-            except Exception as exc:
-                logger.warning("Failed to fetch detail for message %s: %s", msg_id, exc)
-                continue
-            headers = detail_resp.get("payload", {}).get("headers", [])
-
-            subject = next((h["value"] for h in headers if h["name"] == "Subject"), "No Subject")
-            sender = next((h["value"] for h in headers if h["name"] == "From"), "Unknown")
-            thread_id = detail_resp.get("threadId", msg_id)
-            result.append(
-                f"From: {sender}\nSubject: {subject}\n"
-                f"Message-ID: {msg_id}\nThread-ID: {thread_id}\n---"
-            )
-
-        output = "\n".join(result)
-        if next_token:
-            output += (
-                f"\n\n[Showing first {len(result)} result(s); more are available. "
-                f"Pass page_token={next_token!r} to fetch the next page, "
-                "or refine your query to narrow results.]"
-            )
-        return output
+        return self._list_messages(params, "Your inbox is empty.")
 
     def search_emails(
         self,
@@ -163,19 +137,31 @@ class _GmailActions(GoogleService):
         if page_token:
             params["pageToken"] = page_token
 
+        return self._list_messages(params, f"No emails found matching query: {query}")
+
+    def _list_messages(self, params: dict[str, Any], empty: str) -> str:
+        """List the messages a Gmail query returns, one header block each.
+
+        Args:
+            params: The Gmail list query, including any page token.
+            empty: What to return when nothing matches.
+
+        Returns:
+            Formatted email list with a pagination notice when more are available.
+        """
         response = self.client.get("/gmail/v1/users/me/messages", params=params)
         messages = response.get("messages", [])
         next_token = response.get("nextPageToken")
 
         if not messages:
-            return f"No emails found matching query: {query}"
+            return empty
 
         result = []
         for msg in messages:
             msg_id = msg["id"]
             try:
                 detail_resp = self.client.get(f"/gmail/v1/users/me/messages/{msg_id}")
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - skip one message, list the rest
                 logger.warning("Failed to fetch detail for message %s: %s", msg_id, exc)
                 continue
             headers = detail_resp.get("payload", {}).get("headers", [])
@@ -209,7 +195,6 @@ class _GmailActions(GoogleService):
             A user-facing success or failure string including the draft ID.
         """
         import base64 as _b64
-        from email.message import EmailMessage
 
         # UC-MAIL-002: validate recipient.
         ok, val = validate_email(to)
@@ -244,8 +229,6 @@ class _GmailActions(GoogleService):
             A user-facing success or failure string.
         """
         import base64 as _b64
-        import mimetypes
-        from email.message import EmailMessage
 
         # Fetch the thread to get the latest message headers.
         thread_response = self.client.get(f"/gmail/v1/users/me/threads/{thread_id}")
@@ -295,21 +278,8 @@ class _GmailActions(GoogleService):
             msg["In-Reply-To"] = message_id
             msg["References"] = message_id
 
-        if attachment_paths:
-            # UC-MAIL-004: size cap + symlink/traversal guard.
-            for path_str in attachment_paths:
-                safe, result = _safe_attachment_path(path_str)
-                if not safe:
-                    return f"Attachment rejected: {result}"
-                path = Path(result)  # a Path on success
-                ctype, encoding = mimetypes.guess_type(path)
-                if ctype is None or encoding is not None:
-                    ctype = "application/octet-stream"
-                maintype, subtype = ctype.split("/", 1)
-                with open(path, "rb") as f:
-                    msg.add_attachment(
-                        f.read(), maintype=maintype, subtype=subtype, filename=path.name
-                    )
+        if attachment_paths and (rejected := _attach_files(msg, attachment_paths)):
+            return rejected
 
         raw_msg = _b64.urlsafe_b64encode(msg.as_bytes()).decode("utf-8")
         self.client.post(
@@ -327,8 +297,8 @@ class _GmailActions(GoogleService):
                 json_data={"removeLabelIds": ["INBOX"]},
             )
             return f"Successfully archived email {message_id}."
-        except Exception as e:
-            return f"Failed to archive email: {str(e)}"
+        except Exception as e:  # noqa: BLE001 - the tool reports the failure to the model
+            return f"Failed to archive email: {e!s}"
 
     def mark_email_read(self, message_id: str) -> str:
         """Mark an email as read."""
@@ -338,8 +308,8 @@ class _GmailActions(GoogleService):
                 json_data={"removeLabelIds": ["UNREAD"]},
             )
             return f"Successfully marked email {message_id} as read."
-        except Exception as e:
-            return f"Failed to mark email as read: {str(e)}"
+        except Exception as e:  # noqa: BLE001 - the tool reports the failure to the model
+            return f"Failed to mark email as read: {e!s}"
 
     def list_labels(self) -> str:
         """List all Gmail labels (folders)."""
@@ -350,11 +320,10 @@ class _GmailActions(GoogleService):
                 return "No labels found."
 
             result = ["Available Gmail Labels (Folders):"]
-            for label in labels:
-                result.append(f"- {label.get('name')} (ID: {label.get('id')})")
+            result.extend(f"- {label.get('name')} (ID: {label.get('id')})" for label in labels)
             return "\n".join(result)
-        except Exception as e:
-            return f"Failed to list labels: {str(e)}"
+        except Exception as e:  # noqa: BLE001 - the tool reports the failure to the model
+            return f"Failed to list labels: {e!s}"
 
     def create_label(self, label_name: str) -> str:
         """Create a new Gmail label (folder)."""
@@ -369,8 +338,8 @@ class _GmailActions(GoogleService):
             )
             label_id = response.get("id")
             return f"Successfully created label '{label_name}' with ID: {label_id}"
-        except Exception as e:
-            return f"Failed to create label: {str(e)}"
+        except Exception as e:  # noqa: BLE001 - the tool reports the failure to the model
+            return f"Failed to create label: {e!s}"
 
     def categorize_email(self, message_id: str, label_id: str) -> str:
         """Apply a label to an email (move it to a folder)."""
@@ -380,8 +349,8 @@ class _GmailActions(GoogleService):
                 json_data={"addLabelIds": [label_id]},
             )
             return f"Successfully applied label {label_id} to email {message_id}."
-        except Exception as e:
-            return f"Failed to categorize email: {str(e)}"
+        except Exception as e:  # noqa: BLE001 - the tool reports the failure to the model
+            return f"Failed to categorize email: {e!s}"
 
     def batch_categorize_emails(self, message_ids: list[str], label_id: str) -> str:
         """Apply a label to multiple emails simultaneously.
@@ -405,7 +374,7 @@ class _GmailActions(GoogleService):
                 "/gmail/v1/users/me/messages/batchModify",
                 json_data={"ids": message_ids, "addLabelIds": [label_id]},
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - the tool reports the failure to the model
             # The batchModify API can return a 400 with a body listing failed IDs.
             # Expose whatever the client captured rather than hiding it.
             return (
@@ -422,7 +391,7 @@ class _GmailActions(GoogleService):
                 applied_labels: list[str] = detail.get("labelIds", [])
                 if label_id not in applied_labels:
                     failed.append(msg_id)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - an unverified message counts as failed
                 logger.warning("Could not verify label application for %s: %s", msg_id, exc)
                 failed.append(msg_id)
 
@@ -469,11 +438,11 @@ class _GmailActions(GoogleService):
             if not messages:
                 return f"Thread {thread_id} not found."
             return "\n".join(self._render_message(msg) for msg in messages)
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - the tool reports the failure to the model
             if _is_404_error(e):
                 try:
                     msg = self.client.get(f"/gmail/v1/users/me/messages/{thread_id}")
                     return self._render_message(msg)
-                except Exception as inner:
-                    return f"Failed to read thread or message {thread_id}: {str(inner)}"
-            return f"Failed to read thread: {str(e)}"
+                except Exception as inner:  # noqa: BLE001 - the tool reports the failure to the model
+                    return f"Failed to read thread or message {thread_id}: {inner!s}"
+            return f"Failed to read thread: {e!s}"
