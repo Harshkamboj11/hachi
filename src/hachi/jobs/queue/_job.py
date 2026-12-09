@@ -107,17 +107,14 @@ class JobQueue(ABC):
         Returns:
             The job ID
         """
-        pass
 
     @abstractmethod
     def get_pending(self, limit: int = 10) -> list[Job]:
         """Fetch up to `limit` pending jobs."""
-        pass
 
     @abstractmethod
     def get_job(self, job_id: str) -> Job | None:
         """Fetch a job by ID."""
-        pass
 
     @abstractmethod
     def update_status(
@@ -128,17 +125,14 @@ class JobQueue(ABC):
         Returns:
             True if updated, False if job not found
         """
-        pass
 
     @abstractmethod
     def get_recent_jobs(self, limit: int = 50, job_type: str | None = None) -> list[Job]:
         """Fetch recent jobs, optionally filtered by type."""
-        pass
 
     @abstractmethod
     def get_failed_jobs(self, limit: int = 20) -> list[Job]:
         """Fetch failed jobs for debugging/recovery."""
-        pass
 
     @abstractmethod
     def cleanup_completed(self, older_than_hours: int = 24) -> int:
@@ -147,7 +141,6 @@ class JobQueue(ABC):
         DEAD_LETTER jobs are NOT removed by this method. They persist until
         explicitly re-driven or purged.
         """
-        pass
 
     @abstractmethod
     def redrive_dead_letter(self) -> int:
@@ -156,9 +149,7 @@ class JobQueue(ABC):
         Returns:
             The number of jobs re-queued.
         """
-        pass
 
     @abstractmethod
     def shutdown(self) -> None:
         """Graceful shutdown (flush pending work if durable backend)."""
-        pass

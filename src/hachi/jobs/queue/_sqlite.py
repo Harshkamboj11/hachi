@@ -186,7 +186,7 @@ class SQLiteJobQueue(JobQueue):
         payload_raw = row["payload"] or "{}"
         try:
             payload = json.loads(payload_raw)
-        except Exception:
+        except ValueError:
             payload = {}
 
         result: JobResult | None = None
@@ -302,55 +302,54 @@ class SQLiteJobQueue(JobQueue):
         self, job_id: str, status: JobStatus, result: JobResult | None = None
     ) -> bool:
         now_str = datetime.now(UTC).isoformat()
-        with self._lock:
-            with self._conn() as conn:
-                # Only transition PENDING → RUNNING to avoid double-claiming
-                if status == JobStatus.RUNNING:
-                    cur = conn.execute(
-                        """
-                        UPDATE jobs SET status = ?, started_at = ?
-                        WHERE job_id = ? AND status = 'pending'
-                        """,
-                        (status.value, now_str, job_id),
-                    )
-                    if cur.rowcount == 0:
-                        return False
-                elif result:
-                    conn.execute(
-                        """
-                        UPDATE jobs SET
-                            status = ?,
-                            completed_at = ?,
-                            result_status = ?,
-                            result_output = ?,
-                            result_error = ?,
-                            result_duration = ?
-                        WHERE job_id = ?
-                        """,
-                        (
-                            status.value,
-                            now_str,
-                            result.status.value,
-                            str(result.output)[:500] if result.output else None,
-                            result.error,
-                            result.duration_seconds,
-                            job_id,
-                        ),
-                    )
-                else:
-                    conn.execute(
-                        "UPDATE jobs SET status = ? WHERE job_id = ?",
-                        (status.value, job_id),
-                    )
-                # A terminal or dead-lettered job no longer needs its callable retained.
-                if status in (
-                    JobStatus.COMPLETED,
-                    JobStatus.FAILED,
-                    JobStatus.DEAD_LETTER,
-                    JobStatus.CANCELLED,
-                ):
-                    self._func_table.pop(job_id, None)
-                return True
+        with self._lock, self._conn() as conn:
+            # Only transition PENDING → RUNNING to avoid double-claiming
+            if status == JobStatus.RUNNING:
+                cur = conn.execute(
+                    """
+                    UPDATE jobs SET status = ?, started_at = ?
+                    WHERE job_id = ? AND status = 'pending'
+                    """,
+                    (status.value, now_str, job_id),
+                )
+                if cur.rowcount == 0:
+                    return False
+            elif result:
+                conn.execute(
+                    """
+                    UPDATE jobs SET
+                        status = ?,
+                        completed_at = ?,
+                        result_status = ?,
+                        result_output = ?,
+                        result_error = ?,
+                        result_duration = ?
+                    WHERE job_id = ?
+                    """,
+                    (
+                        status.value,
+                        now_str,
+                        result.status.value,
+                        str(result.output)[:500] if result.output else None,
+                        result.error,
+                        result.duration_seconds,
+                        job_id,
+                    ),
+                )
+            else:
+                conn.execute(
+                    "UPDATE jobs SET status = ? WHERE job_id = ?",
+                    (status.value, job_id),
+                )
+            # A terminal or dead-lettered job no longer needs its callable retained.
+            if status in (
+                JobStatus.COMPLETED,
+                JobStatus.FAILED,
+                JobStatus.DEAD_LETTER,
+                JobStatus.CANCELLED,
+            ):
+                self._func_table.pop(job_id, None)
+            return True
 
     def update_attempt(self, job_id: str, attempt: int, scheduled_for: str) -> None:
         """Persist a retry attempt and its backoff timestamp."""
@@ -443,11 +442,11 @@ class SQLiteJobQueue(JobQueue):
                         "DELETE FROM jobs WHERE owner_id = ? AND status IN ('pending', 'running')",
                         (self._instance_id,),
                     )
-            except Exception:
-                pass
+            except sqlite3.Error:
+                logger.debug("SQLiteJobQueue: could not drop owned jobs on shutdown", exc_info=True)
             self._func_table.clear()
             try:
                 self._db_conn.close()
-            except Exception:
-                pass
+            except sqlite3.Error:
+                logger.debug("SQLiteJobQueue: could not close %s", self._db_path, exc_info=True)
         logger.debug("SQLiteJobQueue shutdown (db=%s)", self._db_path)

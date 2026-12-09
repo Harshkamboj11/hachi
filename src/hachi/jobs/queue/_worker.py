@@ -5,10 +5,15 @@ import threading
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+from hachi.core.config import RetentionSettings
 from hachi.core.events import JOB_RETRY
 from hachi.jobs.queue._job import JobQueue, JobResult, JobStatus
+
+if TYPE_CHECKING:
+    from hachi.core.sessions import SessionStore
+    from hachi.core.storage import CheckpointManager
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +34,7 @@ class JobWorker:
         queue: JobQueue,
         on_job_event: Callable[[str, dict[str, Any]], None] | None = None,
         registry: "JobRegistry | None" = None,
-    ):
+    ) -> None:
         self.queue = queue
         self.on_job_event = on_job_event or (lambda *_a, **_kw: None)
         self.registry = registry
@@ -69,9 +74,11 @@ class JobWorker:
         try:
             if job.func:
                 output = job.func(*job.args, **job.kwargs)
-            elif job.handler_name and self.registry and job.handler_name in self.registry:
-                handler = self.registry.resolve(job.handler_name)
-                assert handler is not None  # guaranteed by the `in` check above
+            elif (
+                job.handler_name
+                and self.registry
+                and (handler := self.registry.resolve(job.handler_name)) is not None
+            ):
                 output = handler(**job.payload)
             else:
                 # No callable and no registered handler, so the job can never run.
@@ -119,7 +126,7 @@ class JobWorker:
                     "label": job.name,
                 },
             )
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - a job can raise anything; it is retried or dead-lettered
             duration = (datetime.now(UTC) - start_time).total_seconds()
             job.attempt += 1
 
@@ -158,7 +165,7 @@ class JobWorker:
                 result = JobResult(
                     status=JobStatus.DEAD_LETTER,
                     error=str(e),
-                    exception=f"{type(e).__name__}: {str(e)}",
+                    exception=f"{type(e).__name__}: {e!s}",
                     duration_seconds=duration,
                 )
                 logger.error(
@@ -216,9 +223,10 @@ class ResidentWorkerThread:
     thread to exit and joins it with a short timeout.
 
     When the queue is idle (``execute_one`` returns False), the thread also runs
-    a periodic retention sweep every ``sweep_interval_seconds`` seconds (BB-72):
-    old completed jobs, idempotency keys, interaction-log rows, daily-spend rows,
-    and file-edit checkpoints are pruned according to the configured TTLs.
+    a periodic retention sweep every ``retention.sweep_interval_seconds`` seconds
+    (BB-72): old completed jobs, idempotency keys, interaction-log rows, daily-spend
+    rows, and file-edit checkpoints are pruned according to the TTLs in
+    ``retention``, which defaults to ``RetentionSettings()``.
     """
 
     def __init__(
@@ -226,25 +234,15 @@ class ResidentWorkerThread:
         worker: JobWorker,
         poll_interval: float = 0.5,
         *,
-        session_store: "Any | None" = None,
-        checkpoint_manager: "Any | None" = None,
-        sweep_interval_seconds: float = 3600.0,
-        jobs_retention_hours: int = 24,
-        interaction_log_retention_days: int = 90,
-        idempotency_key_retention_hours: int = 48,
-        daily_spend_retention_days: int = 365,
-        checkpoint_retention_days: int = 30,
+        session_store: "SessionStore | None" = None,
+        checkpoint_manager: "CheckpointManager | None" = None,
+        retention: RetentionSettings | None = None,
     ) -> None:
         self._worker = worker
         self._poll_interval = poll_interval
         self._session_store = session_store
         self._checkpoint_manager = checkpoint_manager
-        self._sweep_interval = sweep_interval_seconds
-        self._jobs_retention_hours = jobs_retention_hours
-        self._interaction_log_retention_days = interaction_log_retention_days
-        self._idempotency_key_retention_hours = idempotency_key_retention_hours
-        self._daily_spend_retention_days = daily_spend_retention_days
-        self._checkpoint_retention_days = checkpoint_retention_days
+        self._retention = retention or RetentionSettings()
         self._last_sweep: float = 0.0  # initialized in _run so first idle fires the sweep
         self._stop_event = threading.Event()
         self._thread = threading.Thread(
@@ -281,56 +279,70 @@ class ResidentWorkerThread:
 
     def _maybe_sweep(self) -> None:
         now = time.monotonic()
-        if now - self._last_sweep < self._sweep_interval:
+        if now - self._last_sweep < self._retention.sweep_interval_seconds:
             return
         self._last_sweep = now
         self._do_sweep()
 
-    def _do_sweep(self) -> None:
-        """Run all retention-cleanup routines (BB-72)."""
-        try:
-            removed = self._worker.queue.cleanup_completed(
-                older_than_hours=self._jobs_retention_hours
+    def _sweep_steps(self) -> list[tuple[Callable[[], int], str, str]]:
+        """Return each retention step as (prune, pruned message, error message).
+
+        A step whose store wasn't given is left out.
+        """
+        r = self._retention
+        queue = self._worker.queue
+        steps: list[tuple[Callable[[], int], str, str]] = [
+            (
+                lambda: queue.cleanup_completed(older_than_hours=r.jobs_retention_hours),
+                "RetentionSweep: pruned %d completed job(s)",
+                "RetentionSweep: error cleaning up jobs",
             )
-            if removed:
-                logger.info("RetentionSweep: pruned %d completed job(s)", removed)
-        except Exception:
-            logger.exception("RetentionSweep: error cleaning up jobs")
-
-        if self._session_store is not None:
-            try:
-                n = self._session_store.cleanup_idempotency_keys(
-                    older_than_hours=self._idempotency_key_retention_hours
+        ]
+        store = self._session_store
+        if store is not None:
+            steps += [
+                (
+                    lambda: store.cleanup_idempotency_keys(
+                        older_than_hours=r.idempotency_key_retention_hours
+                    ),
+                    "RetentionSweep: pruned %d idempotency key(s)",
+                    "RetentionSweep: error cleaning up idempotency keys",
+                ),
+                (
+                    lambda: store.cleanup_interaction_log(
+                        older_than_days=r.interaction_log_retention_days
+                    ),
+                    "RetentionSweep: pruned %d interaction_log row(s)",
+                    "RetentionSweep: error cleaning up interaction log",
+                ),
+                (
+                    lambda: store.cleanup_daily_spend(older_than_days=r.daily_spend_retention_days),
+                    "RetentionSweep: pruned %d daily_spend row(s)",
+                    "RetentionSweep: error cleaning up daily spend",
+                ),
+            ]
+        checkpoints = self._checkpoint_manager
+        if checkpoints is not None:
+            steps.append(
+                (
+                    lambda: checkpoints.prune_old_snapshots(
+                        older_than_days=r.checkpoint_retention_days
+                    ),
+                    "RetentionSweep: pruned %d old checkpoint(s)",
+                    "RetentionSweep: error pruning checkpoints",
                 )
-                if n:
-                    logger.info("RetentionSweep: pruned %d idempotency key(s)", n)
-            except Exception:
-                logger.exception("RetentionSweep: error cleaning up idempotency keys")
+            )
+        return steps
 
-            try:
-                n = self._session_store.cleanup_interaction_log(
-                    older_than_days=self._interaction_log_retention_days
-                )
-                if n:
-                    logger.info("RetentionSweep: pruned %d interaction_log row(s)", n)
-            except Exception:
-                logger.exception("RetentionSweep: error cleaning up interaction log")
+    def _do_sweep(self) -> None:
+        """Run all retention-cleanup routines (BB-72).
 
+        Each step is a boundary: one that fails is logged and the rest still run.
+        """
+        for prune, pruned_message, error_message in self._sweep_steps():
             try:
-                n = self._session_store.cleanup_daily_spend(
-                    older_than_days=self._daily_spend_retention_days
-                )
+                n = prune()
                 if n:
-                    logger.info("RetentionSweep: pruned %d daily_spend row(s)", n)
+                    logger.info(pruned_message, n)
             except Exception:
-                logger.exception("RetentionSweep: error cleaning up daily spend")
-
-        if self._checkpoint_manager is not None:
-            try:
-                n = self._checkpoint_manager.prune_old_snapshots(
-                    older_than_days=self._checkpoint_retention_days
-                )
-                if n:
-                    logger.info("RetentionSweep: pruned %d old checkpoint(s)", n)
-            except Exception:
-                logger.exception("RetentionSweep: error pruning checkpoints")
+                logger.exception(error_message)
