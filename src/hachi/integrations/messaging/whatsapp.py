@@ -138,7 +138,7 @@ class WhatsAppSender:
     - Uses :func:`~hachi.core.security.validate_outbound_url` for SSRF.
     """
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 - keyword-only credentials for two providers
         self,
         *,
         # Meta credentials
@@ -180,15 +180,6 @@ class WhatsAppSender:
         twilio_ok = bool(self._twilio_sid and self._twilio_token and self._twilio_from)
         return meta_ok or twilio_ok
 
-    @property
-    def _active_provider(self) -> str:
-        """Return the name of the first configured provider."""
-        if self._meta_token and self._meta_phone_id:
-            return "meta"
-        if self._twilio_sid and self._twilio_token and self._twilio_from:
-            return "twilio"
-        return "none"
-
     def send(self, *, to: str, text: str) -> dict[str, Any]:
         """Send a WhatsApp message.  Raises :class:`WhatsAppError` on failure.
 
@@ -200,24 +191,22 @@ class WhatsAppSender:
         Returns:
             A dict with ``provider`` and ``to``.
         """
-        if not self.is_configured():
+        # Meta first, Twilio as the fallback.
+        if self._meta_token and self._meta_phone_id:
+            provider = "meta"
+            url, payload, headers = build_meta_request(
+                self._meta_token, self._meta_phone_id, to, text
+            )
+        elif self._twilio_sid and self._twilio_token and self._twilio_from:
+            provider = "twilio"
+            url, payload, headers = build_twilio_request(
+                self._twilio_sid, self._twilio_token, self._twilio_from, to, text
+            )
+        else:
             raise WhatsAppError(
                 "WhatsApp is not configured. Set META_WHATSAPP_TOKEN + "
                 "META_WHATSAPP_PHONE_ID (Meta Cloud API), or "
                 "TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN + TWILIO_WHATSAPP_FROM (Twilio)."
-            )
-
-        provider = self._active_provider
-
-        if provider == "meta":
-            assert self._meta_token and self._meta_phone_id  # guarded by is_configured
-            url, payload, headers = build_meta_request(
-                self._meta_token, self._meta_phone_id, to, text
-            )
-        else:
-            assert self._twilio_sid and self._twilio_token and self._twilio_from
-            url, payload, headers = build_twilio_request(
-                self._twilio_sid, self._twilio_token, self._twilio_from, to, text
             )
 
         ok, reason = validate_outbound_url(url, allow_private=self._allow_private)

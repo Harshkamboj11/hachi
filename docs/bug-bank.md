@@ -2249,6 +2249,16 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: when two paths register the same tools, the later one wins; build every integration service with the session's approver, and check the tools that end up registered, not the ones the first path made.
 - Locked by: `tests/integration/test_native_integration_tools.py::test_google_tools_keep_the_session_approver_when_google_is_connected`.
 
+### BB-189: `hachi google-auth --json` wrote progress lines before its JSON
+
+- Symptom: when the saved Google token needed a refresh or a new sign-in, `hachi google-auth --json` printed lines such as `[oauth] Refreshing Google token silently...` to stdout ahead of the JSON result, so a script that parsed its output failed.
+  The same lines went to stdout under the gateway and the TUI whenever a Google tool refreshed its token.
+- Root cause: `OAuthManager.get_google_credentials` and `_run_google_browser_flow` in `src/hachi/integrations/oauth.py` reported progress with `print`, in engine code that has no terminal of its own.
+  The command's tests replaced `OAuthManager` with a mock, so no test ran the real manager under `--json`.
+- Fix: the OAuth manager logs its progress with the module logger, and `hachi google-auth` itself tells you, outside `--json`, that a browser window may open.
+- Avoid: engine code logs and never prints; a command's `--json` test should run the real code that runs under the command, not a mock of it.
+- Locked by: `tests/test_google_auth_cmd.py::TestGoogleAuthJsonStdout::test_json_stdout_is_only_the_result_when_the_token_refreshes`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
