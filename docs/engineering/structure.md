@@ -197,13 +197,13 @@ Registry tables are tuples or frozen mappings, not lists that code appends to at
 | Kind | Protocol | Registry today | One implementation lives in |
 |:--|:--|:--|:--|
 | Model provider | `AIProvider` in `src/hachi/core/providers/base.py` | `ProviderRegistry` in `src/hachi/core/providers/registry.py` | one module in `providers` |
-| Integration | none yet; `ConnectorDef` in `src/hachi/integrations/connector_registry.py` describes the connection | the `CONNECTORS` list in the same module | one folder, such as `src/hachi/integrations/notion` |
+| Integration | `IntegrationService` in `src/hachi/integrations/service.py` | `NATIVE_INTEGRATIONS` in `src/hachi/integrations/registry.py`; how each third party connects is in `CONNECTORS` in `src/hachi/integrations/connector_registry.py` | one folder, such as `src/hachi/integrations/notion` |
 | Tool | the schema and function pair that `ToolRegistry` in `src/hachi/core/agent/_loop.py` registers | the `TOOL_SPECS` table in `src/hachi/tools/catalog.py` | one module in `src/hachi/tools` |
 | Channel | `ChannelAdapter` in `src/hachi/channels/base.py`, an abstract base class | none yet; `src/hachi/cli/commands/channel.py` builds the Telegram and WhatsApp adapters | one module in `src/hachi/channels` |
 
 Adding one means adding its module or folder, with its own tests, and one registration line.
 A tool's line goes in `orchestrator.py` even though that file is over the size limit; it is covered by the 10-line allowance.
-The tools and channels cleanups move the registration tables into their own modules, and the integrations and channels cleanups add the missing protocols and registries.
+The tools and channels cleanups move the registration tables into their own modules, and the channels cleanup adds the missing protocol and registry.
 
 Beyond that line, an implementation must not need edits to the loop, the gateway, or another implementation.
 If it does, the protocol is missing something: extend the protocol in its own pull request first.
