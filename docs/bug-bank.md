@@ -2269,6 +2269,15 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: when you connect to an IP in place of a hostname, set the TLS server name to the hostname; a Host header covers HTTP only.
 - Locked by: `tests/unit/integrations/test_rest_pinning.py::test_a_pinned_https_request_names_the_host_for_tls`.
 
+### BB-191: A Google 403 with a non-string message crashed instead of explaining itself
+
+- Symptom: a Google API call that returned 403 with a body such as `{"error": {"message": null}}` raised `TypeError: argument of type 'NoneType' is not iterable` (or an `AttributeError` for a list) instead of the `PermissionError` that names the API to enable.
+- Root cause: `GoogleHTTPClient._raise_forbidden` in `src/hachi/integrations/google/client.py` took `error.message` as it came and ran substring checks and `.lower()` on it, which only work on a string.
+  Its broad `except Exception` covered reading the body but not those checks.
+- Fix: one `_error_detail` helper reads the body for both error paths and always returns a string, so the 403 checks see text, and its catch now names the errors that reading a body raises.
+- Avoid: turn a value from an API body into the type you need before you test or format it; a field the docs call a string can arrive as `null`.
+- Locked by: `tests/unit/integrations/test_google_client.py::test_a_403_whose_message_is_not_text_still_raises_permission_error`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

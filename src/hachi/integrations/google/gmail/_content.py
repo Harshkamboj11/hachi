@@ -57,11 +57,13 @@ def _safe_attachment_path(path_str: str) -> tuple[bool, Path | str]:
                 f"(symlink traversal rejected).",
             )
 
-        if not resolved.exists():
-            return False, f"Attachment not found: {path_str!r}"
-
         if not resolved.is_file():
-            return False, f"Attachment path is not a regular file: {path_str!r}"
+            problem = (
+                "Attachment path is not a regular file"
+                if resolved.exists()
+                else "Attachment not found"
+            )
+            return False, f"{problem}: {path_str!r}"
 
         size = resolved.stat().st_size
         if size > _MAX_ATTACHMENT_BYTES:
@@ -112,11 +114,14 @@ def _strip_script_style(text: str) -> str:
     in a single pass, without an expensive iterative loop.
     """
     # Collect all open and close tag events in document order.
-    events: list[tuple[str, str, int, int]] = []
-    for m in _HTML_SCRIPT_OPEN_RE.finditer(text):
-        events.append(("open", m.group(1).lower(), m.start(), m.end()))
-    for m in _HTML_SCRIPT_CLOSE_RE.finditer(text):
-        events.append(("close", m.group(1).lower(), m.start(), m.end()))
+    events: list[tuple[str, str, int, int]] = [
+        ("open", m.group(1).lower(), m.start(), m.end())
+        for m in _HTML_SCRIPT_OPEN_RE.finditer(text)
+    ]
+    events.extend(
+        ("close", m.group(1).lower(), m.start(), m.end())
+        for m in _HTML_SCRIPT_CLOSE_RE.finditer(text)
+    )
     events.sort(key=lambda e: e[2])
 
     # Stack-based matching: each entry is (tag_name, outermost_start_pos).
