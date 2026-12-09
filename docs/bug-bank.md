@@ -2302,6 +2302,14 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: check the transport before you attach a credential, and read the secret only after the request may carry it.
 - Locked by: `tests/unit/integrations/test_rest_secret_transport.py::test_a_secret_is_not_sent_over_plain_http`.
 
+### BB-195: The meeting monitor polled a meeting with no end time forever
+
+- Symptom: after `google_monitor_meeting` saw a meeting start, it polled every 30 seconds until Google reported an end time, so a meeting record that never got one kept a background thread polling for as long as Hachi ran.
+- Root cause: `_wait_for_end` in `src/hachi/integrations/google/meet.py` looped with no deadline, while the start and transcript phases each had one.
+- Fix: the phase gives up after `_MEETING_MAX_SECONDS` (8 hours) and fails the job with a message that names the limit.
+- Avoid: give every polling loop a deadline, and fail with a message that names it.
+- Locked by: `tests/unit/integrations/test_meet_monitor.py::test_a_meeting_that_never_ends_stops_the_monitor_after_eight_hours`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
