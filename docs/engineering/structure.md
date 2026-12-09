@@ -44,10 +44,9 @@ A layer may import the layers below it, never the ones above.
 | Service | `gateway`, `client`, `sdk` | The REST surface and the code that consumes it. |
 | Engine | `core`, `og_engine`, `tools`, `jobs`, `integrations` | The agent itself. It knows nothing about how it is called. |
 
-`import-linter` checks part of this today: `og_engine` imports only `core`, and the engine doesn't import `cli`, `tui`, or `gateway`.
+`import-linter` checks the whole table: `og_engine` imports only `core`, the engine imports neither the service layer nor the edges, and the service layer doesn't import the edges.
 The known exceptions are listed, with a reason each, in the `[tool.importlinter]` section of `pyproject.toml`.
 The outbound senders that both the agent's messaging tools and the chat channels use live in the engine, in `src/hachi/integrations/messaging`, and the channels import them from there.
-A contract for the full table comes with #266.
 
 Don't add an exception to make a change pass.
 Route the call through a protocol that the lower layer owns instead.
