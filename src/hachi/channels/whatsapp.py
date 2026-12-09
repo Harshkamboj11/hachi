@@ -11,12 +11,15 @@ from __future__ import annotations
 
 import http.server
 import json
+import logging
 import urllib.parse
 from collections.abc import Callable
 from typing import Any
 
 from hachi.channels.base import ChannelAdapter, InboundMessage, OutboundMessage
 from hachi.integrations.messaging.whatsapp import WhatsAppError, WhatsAppSender
+
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # ChannelAdapter (send-only; inbound arrives via the generic webhook)
@@ -116,7 +119,7 @@ def parse_twilio_webhook(body: bytes) -> list[InboundMessage]:
     """
     try:
         params = urllib.parse.parse_qs(body.decode("utf-8", errors="replace"))
-    except Exception:
+    except ValueError:
         return []
 
     raw_from = params.get("From", [""])[0]
@@ -189,7 +192,8 @@ class _WhatsAppRequestHandler(http.server.BaseHTTPRequestHandler):
                 try:
                     dispatcher(msg)
                 except Exception:
-                    pass
+                    # One message that fails must not fail the delivery of the rest.
+                    logger.exception("WhatsApp dispatcher failed on an inbound message")
 
         self._respond(200, b"OK")
 
@@ -219,7 +223,7 @@ class WhatsAppWebhookServer(http.server.HTTPServer):
     def __init__(
         self,
         *,
-        host: str = "0.0.0.0",
+        host: str = "0.0.0.0",  # noqa: S104 - Meta and Twilio must reach the webhook
         port: int = 8080,
         verify_token: str = "",
         dispatcher: WebhookDispatcher | None = None,
