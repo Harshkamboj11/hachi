@@ -124,6 +124,7 @@ def test_shutdown_logs_a_connection_that_fails_to_close_and_closes_the_rest(
     assert runtime.setup_integration(_smtp_node_for("broken", "broken.example"))
     assert runtime.setup_integration(_smtp_node_for("healthy", "healthy.example"))
 
+    caplog.clear()
     with caplog.at_level(logging.WARNING, logger="hachi.integrations.runtime"):
         runtime.shutdown()
 
@@ -131,7 +132,8 @@ def test_shutdown_logs_a_connection_that_fails_to_close_and_closes_the_rest(
         ("broken.example", True),
         ("healthy.example", True),
     ]
-    assert [r.getMessage() for r in caplog.records] == ["Integration broken failed to close"]
+    warnings = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
+    assert warnings == ["Integration broken failed to close"]
     registry = _Registry()
     runtime.register_tools(registry)  # type: ignore[arg-type]  # a recording stand-in
     assert registry.names == []
