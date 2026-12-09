@@ -69,9 +69,13 @@ API-key connectors (field_key.upper() is already the conventional env var):
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Any, Literal
 
 from hachi.core.config import read_env
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 # ---------------------------------------------------------------------------
 # Types
@@ -256,7 +260,7 @@ class ConnectorDef:
 # Connector definitions
 # ---------------------------------------------------------------------------
 
-CONNECTORS: list[ConnectorDef] = [
+CONNECTORS: tuple[ConnectorDef, ...] = (
     # --- Google (Gmail / Calendar / Drive unified client) ---
     ConnectorDef(
         id="google",
@@ -426,13 +430,13 @@ CONNECTORS: list[ConnectorDef] = [
             ),
         ],
     ),
-]
+)
 
 # ---------------------------------------------------------------------------
 # Registry helpers
 # ---------------------------------------------------------------------------
 
-_REGISTRY: dict[str, ConnectorDef] = {c.id: c for c in CONNECTORS}
+_REGISTRY: Mapping[str, ConnectorDef] = MappingProxyType({c.id: c for c in CONNECTORS})
 
 
 def get_connector(connector_id: str) -> ConnectorDef | None:

@@ -2239,6 +2239,16 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: when a sort can tie, end its key with a stable unique field; never let set or dict-from-set order reach output.
 - Locked by: `tests/unit/og_engine/test_search_order.py`, which checks the tie order and runs the search under four hash seeds in separate processes.
 
+### BB-188: Connecting Google blocked every destructive Google action
+
+- Symptom: with the Google capability enabled and configured, as connecting Google in setup or settings leaves it, every destructive Google tool (sending mail, deleting events, tasks, and contacts, trashing and sharing files) refused with "No approver connected for this session; destructive action blocked."
+- Root cause: `boot_agent` mounts the Google tools twice.
+  The tool catalog's `register_google_tools` builds `GoogleIntegrationHub` with the session's action approver; then the native capability loop built a second hub with no approver, and `ToolRegistry.register` replaced the first hub's tools with the second's.
+  A Google client without an approver fails safe and denies every destructive action.
+- Fix: the native integrations are listed in `NATIVE_INTEGRATIONS` (`src/hachi/integrations/registry.py`), whose service factories take the session's approver, and the capability loop passes it.
+- Avoid: when two paths register the same tools, the later one wins; build every integration service with the session's approver, and check the tools that end up registered, not the ones the first path made.
+- Locked by: `tests/integration/test_native_integration_tools.py::test_google_tools_keep_the_session_approver_when_google_is_connected`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
