@@ -2239,6 +2239,15 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: when a sort can tie, end its key with a stable unique field; never let set or dict-from-set order reach output.
 - Locked by: `tests/unit/og_engine/test_search_order.py`, which checks the tie order and runs the search under four hash seeds in separate processes.
 
+### BB-189: Memory fact round-trip passed, failed, or skipped on the same code
+
+- Symptom: `tests/test_cockpit_gaps.py::TestMemoryCRUD::test_add_and_delete_core_memory_fact` could pass, fail, or skip in a full parallel run, and pass when run alone.
+- Root cause: the test started an in-process gateway against the suite's shared Hachi home.
+  Under load the memory store was not ready, and the test skipped instead of using its own files.
+- Avoid: give a live memory round-trip its own Hachi home.
+  Assert GET /memory has `core_memory` after the session boots, and fail if the fact is missing; never skip that path.
+- Locked by: `tests/test_cockpit_gaps.py::TestMemoryCRUD::test_add_and_delete_core_memory_fact`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
