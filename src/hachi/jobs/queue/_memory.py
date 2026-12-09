@@ -48,12 +48,17 @@ class InMemoryJobQueue(JobQueue):
                     continue
 
                 if job.scheduled_for:
+                    # An unreadable or timezone-naive time doesn't hold the job back.
                     try:
                         scheduled_dt = datetime.fromisoformat(job.scheduled_for)
                         if scheduled_dt > now:
                             continue
-                    except Exception:
-                        pass
+                    except (ValueError, TypeError):
+                        logger.debug(
+                            "Job %s has an unusable scheduled_for %r; treating it as due",
+                            job_id,
+                            job.scheduled_for,
+                        )
 
                 result.append(job)
                 seen.add(job_id)
@@ -119,12 +124,11 @@ class InMemoryJobQueue(JobQueue):
             to_delete = []
 
             for job_id, job in self._jobs.items():
-                if job.status in (JobStatus.COMPLETED, JobStatus.FAILED):
-                    if job.completed_at:
-                        completed_dt = datetime.fromisoformat(job.completed_at)
-                        if completed_dt <= cutoff:
-                            to_delete.append(job_id)
-                            count += 1
+                if job.status in (JobStatus.COMPLETED, JobStatus.FAILED) and job.completed_at:
+                    completed_dt = datetime.fromisoformat(job.completed_at)
+                    if completed_dt <= cutoff:
+                        to_delete.append(job_id)
+                        count += 1
 
             for job_id in to_delete:
                 del self._jobs[job_id]
