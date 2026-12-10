@@ -15,8 +15,10 @@ vi.mock('../panel', () => ({
 const mockSetSafetyLive = vi.fn((_level: unknown) => Promise.resolve());
 vi.mock('../../../../lib/data/domains/config', async (importOriginal) => {
   const orig = await importOriginal<typeof import('../../../../lib/data/domains/config')>();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return { ...orig, setSafetyLive: (level: any) => mockSetSafetyLive(level) };
+  return {
+    ...orig,
+    setSafetyLive: (level: Parameters<typeof orig.setSafetyLive>[0]) => mockSetSafetyLive(level),
+  };
 });
 
 afterEach(() => {

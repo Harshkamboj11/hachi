@@ -16,8 +16,10 @@ vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }));
 const mockSetTierLive = vi.fn((_tier: unknown) => Promise.resolve());
 vi.mock('../../../../lib/data/domains/setup', async (importOriginal) => {
   const orig = await importOriginal<typeof import('../../../../lib/data/domains/setup')>();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return { ...orig, setTierLive: (tier: any) => mockSetTierLive(tier) };
+  return {
+    ...orig,
+    setTierLive: (tier: Parameters<typeof orig.setTierLive>[0]) => mockSetTierLive(tier),
+  };
 });
 
 // jsdom doesn't implement matchMedia

@@ -14,6 +14,7 @@ import PermissionsSection from './components/sections/PermissionsSection';
 import SpendSection from './components/sections/SpendSection';
 import ProviderSettings from './components/ProviderSettings';
 import VoiceSettings from './components/VoiceSettings';
+import styles from './Settings.module.css';
 
 const VALID_SECTIONS = new Set(SETTINGS_SECTIONS.map((s) => s.key));
 
@@ -33,7 +34,6 @@ function renderSection(section: string) {
       return <ProviderSettings />;
     case 'voice':
       return <VoiceSettings />;
-    case 'general':
     default:
       return <GeneralSection />;
   }
@@ -56,69 +56,34 @@ export function Settings() {
   }
 
   const header = (
-    <div
-      className="hachi-settings-header"
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 16,
-        padding: '0 32px',
-        height: 68,
-        flexShrink: 0,
-        borderBottom: '0.5px solid var(--hachi-line)',
-      }}
-    >
-      <h1
-        style={{
-          margin: 0,
-          fontFamily: 'var(--font-display)',
-          fontWeight: 500,
-          fontSize: 22,
-          lineHeight: '26px',
-        }}
-      >
-        Settings
-      </h1>
+    <div className={styles.header}>
+      <h1 className={styles.title}>Settings</h1>
     </div>
   );
 
   if (isMobile) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+      <div className={styles.mobilePage}>
         {header}
-        <div className="hachi-scroll" style={{ flex: 1, overflow: 'auto' }}>
-          <div style={{ position: 'sticky', top: 0, zIndex: 2 }}>
+        <div className={['hachi-scroll', styles.mobileScroll].filter(Boolean).join(' ')}>
+          <div className={styles.mobileNav}>
             <SettingsNav active={section} onSelect={selectSection} orientation="horizontal" />
           </div>
-          <div className="hachi-settings-body" style={{ padding: '20px 16px 64px' }}>
-            {renderSection(section)}
-          </div>
+          <div className={styles.mobileBody}>{renderSection(section)}</div>
         </div>
       </div>
     );
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <div className={styles.page}>
       {header}
-      <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
-        <aside
-          className="hachi-scroll"
-          style={{
-            width: 208,
-            flexShrink: 0,
-            borderRight: '0.5px solid var(--hachi-line)',
-            padding: '18px 14px',
-            overflowY: 'auto',
-          }}
-        >
+      <div className={styles.body}>
+        <aside className={['hachi-scroll', styles.rail].filter(Boolean).join(' ')}>
           <SettingsNav active={section} onSelect={selectSection} orientation="vertical" />
         </aside>
-        <div
-          className="hachi-scroll hachi-settings-body"
-          style={{ flex: 1, overflow: 'auto', padding: '28px 32px 64px' }}
-        >
-          <div style={{ maxWidth: 760, margin: '0 auto' }}>{renderSection(section)}</div>
+        <div className={['hachi-scroll', styles.content].filter(Boolean).join(' ')}>
+          <div className={styles.sectionColumn}>{renderSection(section)}</div>
         </div>
       </div>
     </div>
