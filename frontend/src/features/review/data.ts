@@ -37,7 +37,7 @@ interface GatewayInteractionListResponse {
 function humanizeTs(iso: string): string {
   try {
     const d = new Date(iso);
-    if (isNaN(d.getTime())) return iso;
+    if (Number.isNaN(d.getTime())) return iso;
     const now = Date.now();
     const diffMs = now - d.getTime();
     const diffMin = Math.floor(diffMs / 60_000);
