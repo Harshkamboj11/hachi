@@ -11,11 +11,11 @@
 // previous inline form used.
 
 import React, { useState, useRef } from 'react';
-import { Icon } from '../icons/Icon';
-import { Modal } from '../ui/Modal';
-import { Button } from '../ui/Button';
-import { probeProvider, type ProviderSpec } from '../../lib/data/domains/providers';
-import { inputStyle, labelStyle } from './shared';
+import { Icon } from '../../../components/icons/Icon';
+import { Modal } from '../../../components/ui/Modal';
+import { Button } from '../../../components/ui/Button';
+import { probeProvider, type ProviderSpec } from '../data';
+import { inputStyle, labelStyle } from './panel';
 
 interface ProviderKind {
   value: string;

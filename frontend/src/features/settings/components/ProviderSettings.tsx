@@ -20,10 +20,10 @@ import {
   type ProviderEntry,
   type ProviderSpec,
   type CapabilityRow,
-} from '../../lib/data/domains/providers';
-import { useStore } from '../../lib/store/store';
-import { Icon } from '../icons/Icon';
-import { cardStyle, sectionHeadingStyle, labelStyle, PanelHeader, Banner } from './shared';
+} from '../data';
+import { useStore } from '../../../lib/store/store';
+import { Icon } from '../../../components/icons/Icon';
+import { cardStyle, sectionHeadingStyle, labelStyle, PanelHeader, Banner } from './panel';
 import { AddProviderDialog, providerVisual, type ProviderFormInitial } from './AddProviderDialog';
 
 const NO_KEY_KINDS = new Set(['ollama']);

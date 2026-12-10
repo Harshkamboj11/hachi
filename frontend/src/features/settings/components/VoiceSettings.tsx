@@ -14,10 +14,10 @@ import {
   speakText,
   type VoiceConfig,
   type VoiceConfigPatch,
-} from '../../lib/data/domains/voice';
-import { Icon } from '../icons/Icon';
-import { cardStyle, sectionHeadingStyle, PanelHeader } from './shared';
-import { Input } from '../ui/Input';
+} from '../../../lib/data/domains/voice';
+import { Icon } from '../../../components/icons/Icon';
+import { cardStyle, sectionHeadingStyle, PanelHeader } from './panel';
+import { Input } from '../../../components/ui/Input';
 
 const OPENAI_VOICES = ['alloy', 'echo', 'fable', 'onyx', 'nova', 'shimmer'];
 const SAMPLE_TEXT = "Hi, I'm Hachi. This is how I'll sound.";

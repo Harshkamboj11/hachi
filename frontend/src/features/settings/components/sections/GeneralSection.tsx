@@ -4,11 +4,11 @@
 
 import { useState, useEffect } from 'react';
 import { useNavigate } from '@tanstack/react-router';
-import { useStore } from '../../../lib/store/store';
-import { Icon } from '../../icons/Icon';
-import { Switch } from '../../ui/Switch';
-import { setTierLive, type WizardTier } from '../../../lib/data/domains/setup';
-import { cardStyle, sectionHeadingStyle, PanelHeader } from '../shared';
+import { useStore } from '../../../../lib/store/store';
+import { Icon } from '../../../../components/icons/Icon';
+import { Switch } from '../../../../components/ui/Switch';
+import { setTierLive, type WizardTier } from '../../../../lib/data/domains/setup';
+import { cardStyle, sectionHeadingStyle, PanelHeader } from '../panel';
 
 const TIER_OPTIONS: { k: WizardTier; name: string; desc: string }[] = [
   { k: 'lightning', name: 'Lightning', desc: 'Fastest start: only provider and safety.' },
