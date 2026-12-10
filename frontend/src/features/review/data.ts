@@ -5,10 +5,10 @@
 //   PUT  /interactions/{id}/rating  body {rating, notes?}  → {ok: boolean}
 // ============================================================
 
-import { apiGet, apiSend, USE_MOCKS } from '../client';
-import { registerLoader } from '../live';
-import { useStore } from '../../store/store';
-import type { AgentInteraction } from '../types';
+import { apiGet, apiSend, USE_MOCKS } from '../../lib/data/client';
+import { registerLoader } from '../../lib/data/live';
+import { useStore } from '../../lib/store/store';
+import type { AgentInteraction } from '../../lib/data/types';
 
 // ---- Gateway shapes (mirrors InteractionRecord in schema.d.ts) ----
 
