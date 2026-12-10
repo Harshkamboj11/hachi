@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useStore } from '../../../lib/store/store';
 import { Icon } from '../../../components/icons/Icon';
 import type { Skill } from '../../../lib/data/types';
+import styles from './SkillCard.module.css';
 
 // ---- local hover-state helpers (not in store) ----------------
 export function SkillCard({ sk, operator }: { sk: Skill; operator: boolean }) {
@@ -28,41 +29,21 @@ export function SkillCard({ sk, operator }: { sk: Skill; operator: boolean }) {
   }
 
   return (
-    <div
-      style={{
-        background: 'var(--hachi-surface)',
-        border: '0.5px solid var(--hachi-line)',
-        borderRadius: 14,
-        padding: 16,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 9,
-      }}
-    >
+    <div className={styles.card}>
       {/* header row */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <span style={{ color: 'var(--hachi-ink)', display: 'inline-flex' }}>
+      <div className={styles.header}>
+        <span className={styles.icon}>
           <Icon name={sk.icon} size={18} />
         </span>
-        <span style={{ fontWeight: 500, fontSize: 15, flex: 1 }}>{sk.name}</span>
+        <span className={styles.name}>{sk.name}</span>
         {operator && (
           <button
             type="button"
-            className="hachi-ghost-icon-btn-bg"
+            className={['hachi-ghost-icon-btn-bg', styles.editButton].filter(Boolean).join(' ')}
             disabled
             aria-disabled="true"
             title="Skill editing is coming soon"
-            style={{
-              border: 'none',
-              background: 'transparent',
-              color: 'var(--hachi-muted)',
-              cursor: 'not-allowed',
-              opacity: 0.5,
-              display: 'inline-flex',
-              padding: 4,
-              borderRadius: 6,
-              transition: 'background var(--dur-fast) var(--ease)',
-            }}
+            style={{ background: 'transparent' }}
             aria-label={`Edit ${sk.name} (coming soon)`}
           >
             <Icon name="pencil" size={15} />
@@ -71,26 +52,17 @@ export function SkillCard({ sk, operator }: { sk: Skill; operator: boolean }) {
       </div>
 
       {/* description */}
-      <div style={{ fontSize: 13, color: 'var(--hachi-muted)', lineHeight: '20px' }}>{sk.desc}</div>
+      <div className={styles.description}>{sk.desc}</div>
 
       {/* usage row */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          fontSize: 12,
-          color: 'var(--hachi-muted)',
-          marginTop: 2,
-        }}
-      >
+      <div className={styles.usage}>
         <span>
           used {sk.uses} · {sk.lastUsed}
         </span>
         {sk.stale && (
           <button
             type="button"
-            className="hachi-underline-on-hover"
+            className={['hachi-underline-on-hover', styles.removeButton].filter(Boolean).join(' ')}
             onClick={handleRemoveClick}
             onBlur={() => setConfirmRemove(false)}
             onKeyDown={(e) => {
@@ -104,16 +76,7 @@ export function SkillCard({ sk, operator }: { sk: Skill; operator: boolean }) {
                 ? `Confirm remove ${sk.name} skill`
                 : `Remove ${sk.name} skill (not used in 90 days)`
             }
-            style={{
-              border: 'none',
-              background: 'transparent',
-              color: 'var(--hachi-danger)',
-              font: '500 12px var(--font-body)',
-              cursor: 'pointer',
-              padding: 0,
-              textDecoration: confirmRemove ? 'underline' : undefined,
-              transition: 'text-decoration var(--dur-fast) var(--ease)',
-            }}
+            style={{ textDecoration: confirmRemove ? 'underline' : undefined }}
           >
             {confirmRemove ? 'Click again to confirm removal' : 'not used in 90 days. Remove?'}
           </button>
