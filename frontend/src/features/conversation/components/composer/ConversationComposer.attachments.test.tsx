@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useStore } from '../../../lib/store/store';
+import { useStore } from '../../../../lib/store/store';
 import { ConversationComposer } from './ConversationComposer';
 
 const files = vi.hoisted(() => ({
@@ -10,8 +10,8 @@ const files = vi.hoisted(() => ({
   getFileMeta: vi.fn(),
 }));
 
-vi.mock('../../../lib/data/domains/files', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../../lib/data/domains/files')>();
+vi.mock('../../../../lib/data/domains/files', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../lib/data/domains/files')>();
   return { ...actual, uploadFile: files.uploadFile, getFileMeta: files.getFileMeta };
 });
 

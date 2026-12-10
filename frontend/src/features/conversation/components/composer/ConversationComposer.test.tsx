@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useStore } from '../../../lib/store/store';
+import { useStore } from '../../../../lib/store/store';
 import { ConversationComposer } from './ConversationComposer';
 
 const original = useStore.getState();

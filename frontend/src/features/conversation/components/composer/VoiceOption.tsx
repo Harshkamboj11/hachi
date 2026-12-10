@@ -1,6 +1,6 @@
 // VoiceOption: a row in the "Talk to Hachi" menu.
 
-import { Icon } from '../../../components/icons/Icon';
+import { Icon } from '../../../../components/icons/Icon';
 import styles from './VoiceOption.module.css';
 
 interface VoiceOptionProps {
