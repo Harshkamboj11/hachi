@@ -10,6 +10,22 @@ console = Console()
 channel_app = typer.Typer(help="Talk to Hachi from external chat apps (Telegram, WhatsApp, …).")
 
 
+def _prompt_allowlist() -> list[str]:
+    """Ask for the allowed Telegram chat ids until at least one is given.
+
+    BB-193: the router refuses everyone when the allowlist is empty, so setup requires one.
+    """
+    from hachi.channels.telegram_setup import parse_allowlist
+
+    allowlist = parse_allowlist(typer.prompt("Allowed chat ids", default="", show_default=False))
+    while not allowlist:
+        console.print("[yellow]Enter at least one chat id.[/yellow] The bot refuses everyone else.")
+        allowlist = parse_allowlist(
+            typer.prompt("Allowed chat ids", default="", show_default=False)
+        )
+    return allowlist
+
+
 @channel_app.command("telegram")
 def channel_telegram(
     token: str | None = typer.Option(
@@ -24,18 +40,15 @@ def channel_telegram(
         "--setup",
         help="Guided one-time setup: paste your bot token + allowlist, stored securely.",
     ),
-):
+) -> None:
     """Run a Telegram bot that relays messages to Hachi (one session per chat).
 
     The bot runs on your machine and uses Telegram long-polling, so it needs no
     deployment and no public URL. Run ``--setup`` once to store your bot token
     in the OS credential vault and pick who's allowed to talk to it.
     """
-    import time
-
-    from hachi.channels import ChannelRouter
+    from hachi.channels import CHANNELS, ChannelRouter, InboundMessage, run_polling
     from hachi.channels.runner import GatewaySessionRunner
-    from hachi.channels.telegram import TelegramAdapter
     from hachi.channels.telegram_setup import (
         load_allowlist,
         looks_like_token,
@@ -64,19 +77,14 @@ def channel_telegram(
 
         console.print(
             "\nWho may talk to this bot? Enter your Telegram [cyan]chat id(s)[/cyan], "
-            "comma-separated.\nLeave blank to allow [bold]anyone[/bold] who messages it "
-            "(only safe for a private bot)."
+            "comma-separated.\nThe bot answers only the ids you list."
         )
-        console.print(
-            "[dim]Tip: message [cyan]@userinfobot[/cyan] to learn your chat id, or leave "
-            "blank now and read it from this console after your first message.[/dim]"
-        )
-        allow_raw = typer.prompt("Allowed chat ids", default="", show_default=False)
-        allowlist_setup = parse_allowlist(allow_raw)
+        console.print("[dim]Tip: message [cyan]@userinfobot[/cyan] to learn your chat id.[/dim]")
+        allowlist_setup = _prompt_allowlist()
         save_allowlist(allowlist_setup)
         console.print(
             f"[green]Saved.[/green] Token stored in the credential vault; "
-            f"allowlist: {allowlist_setup or 'anyone'}.\n"
+            f"allowlist: {allowlist_setup}.\n"
         )
 
     token = resolve_token(token)
@@ -93,8 +101,9 @@ def channel_telegram(
         allowlist = load_allowlist()
     if not allowlist:
         console.print(
-            "[yellow]Heads up:[/yellow] no allowlist set, so anyone who finds this bot can "
-            "use your agent. Restrict it with --setup or --allow <chat-id>."
+            "[yellow]Heads up:[/yellow] no allowlist set, so the bot answers nobody. "
+            "Message it, read your chat id in this console, then add it with --setup "
+            "or --allow <chat-id>."
         )
 
     try:
@@ -108,27 +117,25 @@ def channel_telegram(
     except Exception:
         pass
 
-    adapter = TelegramAdapter(token)
+    adapter = CHANNELS["telegram"].adapter(token)
     runner = GatewaySessionRunner()
     router = ChannelRouter(runner, allowlist=allowlist or None)
     console.print("[green]Telegram bot running.[/green] Press Ctrl+C to stop.")
+
+    def show(inbound: InboundMessage) -> None:
+        console.print(
+            f"[cyan]{inbound.sender_name or inbound.sender_id}[/cyan] "
+            f"[dim](id {inbound.sender_id})[/dim]: {inbound.text}"
+        )
+
+    def report(stage: str, error: Exception) -> None:
+        if stage == "dispatch":
+            console.print(f"[yellow]dispatch error:[/yellow] {error}")
+        else:
+            console.print(f"[yellow]poll error (retrying):[/yellow] {error}")
+
     try:
-        while True:
-            try:
-                for inbound in adapter.poll_once():
-                    console.print(
-                        f"[cyan]{inbound.sender_name or inbound.sender_id}[/cyan] "
-                        f"[dim](id {inbound.sender_id})[/dim]: {inbound.text}"
-                    )
-                    try:
-                        adapter.send(router.dispatch(inbound))
-                    except Exception as _dispatch_err:
-                        console.print(f"[yellow]dispatch error:[/yellow] {_dispatch_err}")
-            except KeyboardInterrupt:
-                raise
-            except Exception as _poll_err:
-                console.print(f"[yellow]poll error (retrying):[/yellow] {_poll_err}")
-            time.sleep(poll_interval)
+        run_polling(adapter, router, interval=poll_interval, on_message=show, on_error=report)
     except KeyboardInterrupt:
         console.print("\n[dim]Stopping Telegram bot...[/dim]")
     finally:
@@ -152,22 +159,22 @@ def channel_whatsapp(
     ),
 ) -> None:
     """Run a WhatsApp webhook receiver that relays inbound messages to Hachi."""
-    from hachi.channels import ChannelRouter
+    from hachi.channels import CHANNELS, ChannelRouter, InboundMessage
     from hachi.channels.runner import GatewaySessionRunner
-    from hachi.channels.whatsapp import WhatsAppAdapter, WhatsAppWebhookServer
+    from hachi.channels.whatsapp import WhatsAppWebhookServer
 
     allowlist = {a.strip() for a in allow.split(",") if a.strip()} if allow else set()
     runner = GatewaySessionRunner()
     router = ChannelRouter(runner, allowlist=list(allowlist) if allowlist else None)
-    adapter = WhatsAppAdapter()
+    adapter = CHANNELS["whatsapp"].adapter()
 
-    def dispatch(msg: object) -> None:
+    def dispatch(msg: InboundMessage) -> None:
         console.print(
             f"[cyan]{getattr(msg, 'sender_name', None) or getattr(msg, 'sender_id', '?')}[/cyan]:"
             f" {getattr(msg, 'text', '')}"
         )
         try:
-            adapter.send(router.dispatch(msg))  # type: ignore[arg-type]
+            adapter.send(router.dispatch(msg))
         except Exception as exc:
             console.print(f"[red]WhatsApp reply failed:[/red] {exc}")
 

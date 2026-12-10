@@ -978,7 +978,7 @@ Additionally the retry path called `update_status(PENDING)` which for SQLiteJobQ
 
 Changed.
 
-*`src/hachi/jobs/queue.py`*
+*`src/hachi/jobs/queue/`*
 - Added `DEAD_LETTER = "dead_letter"` to `JobStatus`, meaning retry-exhausted but handler exists; re-driveable.
 - Retry path (`execute_one`): changed `update_status(PENDING)` call to `update_attempt()` for SQLiteJobQueue (falls back to `update_status` for InMemoryJobQueue).
   This persists `attempt` and `scheduled_for` to the DB so the counter actually increments between reads.
@@ -1433,8 +1433,8 @@ Changed.
 | `frontend/src/lib/data/schema.d.ts` | Re-generated via `npm run generate:api`; now includes `InteractionListResponse`, `InteractionRecord`, `RatingRequest`, `RatingResponse` |
 | `frontend/src/lib/data/types.ts` | Added `AgentInteraction` UI type (`tool_calls`/`memory_hits` as `string[]`, not objects) |
 | `frontend/src/lib/store/store.ts` | Added `interactions: AgentInteraction[]` to `State` interface, import, and `domainDefaults()` (defaults to `[]` in live mode) |
-| `frontend/src/lib/data/domains/interactions.ts` | NEW: 3-layer domain loader: gateway shapes → `adapt()` → store `hydrate`. `loadInteractions()` GETs `/interactions`, `rateInteraction()` PUTs `/interactions/{id}/rating` then re-fetches. `_hasEverSucceeded` no-fake-data pattern: first live failure clears to `[]` so fixture data is never shown as real. |
-| `frontend/src/lib/data/domains/interactions.test.ts` | NEW: 27 vitest tests covering adapter mapping, rating normalization, timestamp humanization, null/undefined defensive coalescing, and RatingRequest body shape |
+| `frontend/src/features/review/data.ts` (then `lib/data/domains/interactions.ts`) | NEW: 3-layer domain loader: gateway shapes → `adapt()` → store `hydrate`. `loadInteractions()` GETs `/interactions`, `rateInteraction()` PUTs `/interactions/{id}/rating` then re-fetches. `_hasEverSucceeded` no-fake-data pattern: first live failure clears to `[]` so fixture data is never shown as real. |
+| `frontend/src/features/review/data.test.ts` (then `lib/data/domains/interactions.test.ts`) | NEW: 27 vitest tests covering adapter mapping, rating normalization, timestamp humanization, null/undefined defensive coalescing, and RatingRequest body shape |
 | `frontend/src/lib/data/useRouteLoaders.ts` | Added `/review` branch lazy-importing `loadInteractions()` | <!-- prose: ignore[dead-path] -->
 | `frontend/src/routes/review.tsx` | NEW: `/review` route component: header bar + scrollable card list; each card shows user_input, agent_output, tool_calls/memory_hits as string chips, model/cost metadata, thumbs-up/down buttons, and a collapsible notes textarea. Calls `rateInteraction()` which round-trips to the gateway and re-fetches. |
 | `frontend/src/components/shell/Sidebar.tsx` | Added `{ key:'review', route:'/review', label:'Review', icon:'eye' }` to `NAV_ITEMS` |
@@ -1525,7 +1525,7 @@ A user could only get a report by running `hachi eval report` manually.
 The audit named "weekly-failure-report automation" as the natural next increment so Hachi self-reports failure-rate degradation over time without human prompting.
 
 Design: why NOT the agent-turn scheduler.
-`src/hachi/jobs/scheduler.py` fires agent turns (`Schedule.task` → `session.chat()`).
+`src/hachi/jobs/scheduler/` fires agent turns (`Schedule.task` → `session.chat()`).
 A failure report is internal computation, not an LLM turn: it needs no Anthropic API key, no tool loop, and must never contribute to session cost.
 Using the scheduler would model it as a user request, add noise to the interaction_log, and block on the session lock during a live turn.
 
