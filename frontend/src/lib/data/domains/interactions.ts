@@ -91,7 +91,11 @@ export async function loadInteractions(): Promise<void> {
 }
 
 async function _loadInteractionsImpl(): Promise<void> {
-  if (USE_MOCKS) return; // keep seeded fixtures
+  if (USE_MOCKS) {
+    // Keep the seeded fixtures, but mark the screen loaded as the live path does (BB-197).
+    useStore.getState().setLoaded('review');
+    return;
+  }
   try {
     const raw = await apiGet<GatewayInteractionListResponse>('/interactions', { limit: 100 });
     const interactions: AgentInteraction[] = (raw.interactions ?? []).map(adapt);
