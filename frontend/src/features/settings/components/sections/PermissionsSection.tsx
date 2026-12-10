@@ -4,10 +4,10 @@
 // the flicker guard (pendingSafety) is preserved.
 
 import { useState, useEffect, useRef } from 'react';
-import { useStore } from '../../../lib/store/store';
-import { Icon } from '../../icons/Icon';
-import { Switch } from '../../ui/Switch';
-import type { SafetyLevel } from '../../../lib/data/types';
+import { useStore } from '../../../../lib/store/store';
+import { Icon } from '../../../../components/icons/Icon';
+import { Switch } from '../../../../components/ui/Switch';
+import type { SafetyLevel } from '../../../../lib/data/types';
 import {
   setSafetyLive,
   setAskRuleLive,
@@ -16,8 +16,8 @@ import {
   removeFolderLive,
   removeCommandLive,
   toggleOpToolLive,
-} from '../../../lib/data/domains/config';
-import { cardStyle, sectionHeadingStyle, PanelHeader } from '../shared';
+} from '../../../../lib/data/domains/config';
+import { cardStyle, sectionHeadingStyle, PanelHeader } from '../panel';
 
 const SAFETY_LEVELS: { k: SafetyLevel; name: string; desc: string }[] = [
   {

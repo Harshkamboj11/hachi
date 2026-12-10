@@ -1711,7 +1711,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 
 - Symptom: the TUI's schedule rows showed `â€”` instead of a dash for a missing next run, and the voice settings panel showed `Savingâ€¦` and similar text. <!-- prose: ignore[mojibake] -->
   Separately, empty table cells showed one marker in the TUI and web UI and a hyphen in the CLI.
-- Root cause: the cockpit models, now in `src/hachi/client/models/`, and `frontend/src/components/settings/VoiceSettings.tsx` had been saved after their UTF-8 text was read as Windows-1252, which turns one character into three.
+- Root cause: the cockpit models, now in `src/hachi/client/models/`, and the voice settings, now in `frontend/src/features/settings/components/VoiceSettings.tsx`, had been saved after their UTF-8 text was read as Windows-1252, which turns one character into three.
   Every surface also wrote its empty marker as its own literal.
 - Avoid: write the empty-value marker through `EMPTY_VALUE` (`hachi.core.display` in Python, `frontend/src/lib/ui/format.ts` in the frontend), never as a literal; and keep source files in UTF-8.
   `scripts/check_prose.py` flags garbled text with the `mojibake` rule.

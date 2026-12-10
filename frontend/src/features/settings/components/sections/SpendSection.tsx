@@ -4,12 +4,12 @@
 // per-modality, per-session, and cumulative data (C-SPEND).
 
 import { useState, useEffect, useRef, useId } from 'react';
-import { useStore } from '../../../lib/store/store';
-import { Icon } from '../../icons/Icon';
-import { setLimitsLive } from '../../../lib/data/domains/config';
-import { cardStyle, sectionHeadingStyle, PanelHeader } from '../shared';
-import { apiGet } from '../../../lib/data/client';
-import { EMPTY_VALUE } from '../../../lib/ui/format';
+import { useStore } from '../../../../lib/store/store';
+import { Icon } from '../../../../components/icons/Icon';
+import { setLimitsLive } from '../../../../lib/data/domains/config';
+import { cardStyle, sectionHeadingStyle, PanelHeader } from '../panel';
+import { apiGet } from '../../../../lib/data/client';
+import { EMPTY_VALUE } from '../../../../lib/ui/format';
 
 // ---- C-SPEND contract shapes (backend may not expose all fields yet) ----
 

@@ -3,7 +3,7 @@
 // on mobile. Mirrors the app sidebar's NavItem idiom (icon + label, brand-tint
 // active state).
 
-import { Icon } from '../icons/Icon';
+import { Icon } from '../../../components/icons/Icon';
 
 export interface SettingsSection {
   key: string;
