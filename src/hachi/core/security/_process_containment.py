@@ -139,7 +139,7 @@ def run_contained(
     max_output: int = MAX_OUTPUT_BYTES,
 ) -> ContainedResult:
     """Run ``argv`` without a shell and kill its process group on timeout."""
-    proc = subprocess.Popen(  # noqa: S603 - argv list and no shell
+    proc = subprocess.Popen(
         list(argv),
         shell=False,
         cwd=cwd,
