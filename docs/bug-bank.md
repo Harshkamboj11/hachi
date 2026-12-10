@@ -2294,6 +2294,14 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: when you describe an access policy in a prompt or warning, take it from the code that enforces it, and test the text against that code.
 - Locked by: `tests/test_telegram_setup.py::TestChannelTelegramSetupCmd::test_setup_asks_again_until_an_allowlist_is_given` and `::test_run_without_an_allowlist_says_the_bot_answers_nobody`.
 
+### BB-194: A REST tool sent vault secrets over plain HTTP
+
+- Symptom: a `.og` `::api` tool whose headers used a vault placeholder such as `Bearer {api_token}` sent the secret to an `http://` endpoint, so it crossed the network unencrypted.
+- Root cause: `UniversalRestAdapter._fill_header_secrets` in `src/hachi/integrations/rest_adapter.py` checked which headers may carry a secret but not how the request would travel, and the outbound policy allows both schemes.
+- Fix: before it reads the vault, the adapter refuses to fill a secret into a request whose URL is not `https://`, unless the host is `localhost` or a loopback address, and the tool tells the model why.
+- Avoid: check the transport before you attach a credential, and read the secret only after the request may carry it.
+- Locked by: `tests/unit/integrations/test_rest_secret_transport.py::test_a_secret_is_not_sent_over_plain_http`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
