@@ -2310,6 +2310,14 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: give every polling loop a deadline, and fail with a message that names it.
 - Locked by: `tests/unit/integrations/test_meet_monitor.py::test_a_meeting_that_never_ends_stops_the_monitor_after_eight_hours`.
 
+### BB-196: The free-time tool ignored the meeting length it asked for
+
+- Symptom: `google_find_free_time` took `duration_minutes` and promised to find a free slot, but only listed the busy windows, so the model had to work out a slot itself.
+- Root cause: `find_free_time` in `src/hachi/integrations/google/calendar/_actions.py` never used `duration_minutes`; a comment called the busy list "simplified logic".
+- Fix: `_first_free_slot` returns the first gap of the requested length within working hours (09:00 to 17:00 in the user's timezone) over the next `days_ahead` days, and the reply names it, or says no slot fits, alongside the busy windows.
+- Avoid: when a tool's schema takes a parameter, use it or remove it; an ignored parameter tells the model the tool does work it doesn't.
+- Locked by: `tests/unit/integrations/test_calendar_free_slot.py::test_a_free_day_offers_the_next_hour_from_now` and the other tests in that file.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
