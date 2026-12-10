@@ -13,6 +13,7 @@ import type { AgentInteraction } from '../../lib/data/types';
 import { loadInteractions } from './data';
 import { PendingCard } from '../../components/ui/PendingCard';
 import { InteractionCard } from './components/InteractionCard';
+import styles from './Review.module.css';
 // ---- main screen ----
 
 export function Review() {
@@ -24,68 +25,25 @@ export function Review() {
   }, []);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <div className={styles.page}>
       {/* header bar */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 16,
-          padding: '0 32px',
-          height: 68,
-          flexShrink: 0,
-          borderBottom: '0.5px solid var(--hachi-line)',
-        }}
-      >
-        <h1
-          style={{
-            margin: 0,
-            fontFamily: 'var(--font-display)',
-            fontWeight: 500,
-            fontSize: 22,
-            lineHeight: '26px',
-          }}
-        >
-          Review
-        </h1>
-        <span style={{ fontSize: 13, color: 'var(--hachi-muted)' }}>
-          rate each turn to improve Hachi
-        </span>
-        <div style={{ flex: 1 }} />
-        <span style={{ fontSize: 12, color: 'var(--hachi-muted)' }}>
+      <div className={styles.header}>
+        <h1 className={styles.title}>Review</h1>
+        <span className={styles.subtitle}>rate each turn to improve Hachi</span>
+        <div className={styles.spacer} />
+        <span className={styles.turnCount}>
           {interactions.length} turn{interactions.length !== 1 ? 's' : ''}
         </span>
       </div>
 
       {/* scrollable body */}
-      <div
-        className="hachi-scroll"
-        style={{ flex: 1, overflow: 'auto', padding: '24px 32px 64px' }}
-      >
-        <div
-          style={{
-            maxWidth: 880,
-            margin: '0 auto',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 12,
-          }}
-        >
+      <div className={['hachi-scroll', styles.body].filter(Boolean).join(' ')}>
+        <div className={styles.list}>
           {!loadedReview ? (
             <PendingCard label="Loading interactions…" />
           ) : interactions.length === 0 ? (
-            <div
-              style={{
-                background: 'var(--hachi-surface)',
-                border: '0.5px solid var(--hachi-line)',
-                borderRadius: 14,
-                padding: '48px 24px',
-                textAlign: 'center',
-                color: 'var(--hachi-muted)',
-                fontSize: 14,
-              }}
-            >
-              <div style={{ marginBottom: 8 }}>
+            <div className={styles.empty}>
+              <div className={styles.emptyIcon}>
                 <Icon name="eye" size={28} />
               </div>
               No interactions to review yet. Start a conversation with Hachi.
