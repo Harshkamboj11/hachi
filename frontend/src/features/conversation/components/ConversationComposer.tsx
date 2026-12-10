@@ -2,16 +2,16 @@
 // attachments, voice modes (push-to-talk/dictate/continuous), and send/stop.
 
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { useStore } from '../../lib/store/store';
-import { Icon } from '../icons/Icon';
-import { uploadFile, makeOptimisticAttachment, getFileMeta } from '../../lib/data/domains/files';
+import { useStore } from '../../../lib/store/store';
+import { Icon } from '../../../components/icons/Icon';
+import { uploadFile, makeOptimisticAttachment, getFileMeta } from '../../../lib/data/domains/files';
 import {
   startRecognition,
   recordAndTranscribe,
   browserSpeechSupported,
   type RecognizerHandle,
   type RecordController,
-} from '../../lib/voice/speech';
+} from '../../../lib/voice/speech';
 import { SlashItem } from './SlashItem';
 import { AttachmentChip } from './AttachmentChip';
 import { VoiceOption } from './VoiceOption';

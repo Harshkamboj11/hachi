@@ -1,9 +1,9 @@
 // AttachmentChip: a pending/uploaded attachment pill in the composer.
 
-import { Icon } from '../icons/Icon';
-import type { PendingAttachment } from '../../lib/data/types';
-import { openFileContent } from '../../lib/data/domains/files';
-import { attMeta, sizeStr } from './helpers';
+import { Icon } from '../../../components/icons/Icon';
+import type { PendingAttachment } from '../../../lib/data/types';
+import { openFileContent } from '../../../lib/data/domains/files';
+import { attMeta, sizeStr } from '../attachments';
 
 interface AttachmentChipProps {
   attachment: PendingAttachment;

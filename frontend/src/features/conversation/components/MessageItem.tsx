@@ -4,16 +4,16 @@
 // NOT re-render every prior (stable) message in the list.
 
 import { memo, useState, useCallback } from 'react';
-import { Icon } from '../icons/Icon';
-import { HachiMark } from '../brand/HachiMark';
-import { Markdown } from '../ui/Markdown';
-import type { ChatMessage } from '../../lib/data/types';
-import { attMeta } from './helpers';
+import { Icon } from '../../../components/icons/Icon';
+import { HachiMark } from '../../../components/brand/HachiMark';
+import { Markdown } from '../../../components/ui/Markdown';
+import type { ChatMessage } from '../../../lib/data/types';
+import { attMeta } from '../attachments';
 import { TtsButton } from './TtsButton';
 import { StreamingCursor } from './StreamingText';
 import { ActionCardRow } from './ActionCardRow';
 import { RoutineCard } from './RoutineCard';
-import { fmtRelative } from '../../lib/ui/format';
+import { fmtRelative } from '../../../lib/ui/format';
 
 interface MessageItemProps {
   msg: ChatMessage;
