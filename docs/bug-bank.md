@@ -2336,6 +2336,15 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   A descendant that calls `setsid()` itself still escapes the group, and on Windows a timeout kills only the direct child.
 - Locked by: `tests/integration/test_command_containment.py::test_sandbox_timeout_kills_the_script_and_its_children`, `tests/integration/test_command_containment.py::test_shell_script_timeout_kills_background_children` and `tests/integration/test_command_containment.py::test_runaway_output_does_not_exhaust_parent_memory`.
 
+### BB-199: Three icons rendered as blank space
+
+- Symptom: the Copy button under each Hachi reply, the past-conversation banner, and the button that hides a revealed API key showed an empty gap where their icon belonged.
+- Root cause: they passed `copy`, `lock`, and `eye-off` to `Icon` in `frontend/src/components/icons/Icon.tsx`, which had no shape for those names and renders an empty `<svg>` for an unknown name.
+  The icon test only checked a fixed list of registered names, so a name that a screen used but the set lacked went unnoticed.
+- Fix: the three icons are in the set, and a test renders every icon name the source passes.
+- Avoid: when a screen uses a new icon name, add its shape to `Icon.tsx` in the same change.
+- Locked by: `frontend/src/components/icons/Icon.test.tsx` ("renders real markup for every icon name in the source").
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
