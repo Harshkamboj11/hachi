@@ -34,7 +34,7 @@ export function attMeta(name: string, mediaType: string): AttMeta {
 }
 export function sizeStr(b?: number): string {
   if (b == null) return '';
-  if (b < 1024) return b + ' B';
-  if (b < 1048576) return (b / 1024).toFixed(b < 10240 ? 1 : 0) + ' KB';
-  return (b / 1048576).toFixed(1) + ' MB';
+  if (b < 1024) return `${b} B`;
+  if (b < 1048576) return `${(b / 1024).toFixed(b < 10240 ? 1 : 0)} KB`;
+  return `${(b / 1048576).toFixed(1)} MB`;
 }

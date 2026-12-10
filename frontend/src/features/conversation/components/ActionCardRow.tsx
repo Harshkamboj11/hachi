@@ -7,6 +7,7 @@ import { Icon } from '../../../components/icons/Icon';
 import type { ActionCard } from '../../../lib/data/types';
 import { fmtUSD } from '../../../lib/ui/format';
 import { statusMeta } from '../../../lib/ui/status';
+import styles from './ActionCardRow.module.css';
 
 interface ActionCardRowProps {
   card: ActionCard;
@@ -39,127 +40,36 @@ export const ActionCardRow = React.memo(function ActionCardRow({
   }
 
   return (
-    <div
-      style={{
-        border: '0.5px solid var(--hachi-line)',
-        borderRadius: 12,
-        background: 'var(--hachi-surface)',
-        overflow: 'hidden',
-      }}
-    >
-      <button
-        type="button"
-        onClick={handleToggle}
-        style={{
-          width: '100%',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          padding: '12px 14px',
-          border: 'none',
-          background: 'transparent',
-          cursor: 'pointer',
-          textAlign: 'left',
-          font: 'inherit',
-        }}
-      >
+    <div className={styles.card}>
+      <button type="button" onClick={handleToggle} className={styles.header}>
         {/* icon */}
-        <span style={{ color: 'var(--hachi-muted)', display: 'inline-flex' }}>
+        <span className={styles.cardIcon}>
           <Icon name={card.icon} size={16} />
         </span>
 
         {/* title + operator tool sig */}
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontWeight: 500, fontSize: 14, color: 'var(--hachi-ink)' }}>
-            {card.title}
-          </div>
-          {operator && card.tool && (
-            <div
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 11,
-                color: 'var(--hachi-muted)',
-                marginTop: 2,
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-              }}
-            >
-              {card.tool}
-            </div>
-          )}
+        <div className={styles.heading}>
+          <div className={styles.title}>{card.title}</div>
+          {operator && card.tool && <div className={styles.toolName}>{card.tool}</div>}
         </div>
 
         {/* status pill */}
-        <span
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            padding: '4px 10px',
-            borderRadius: 999,
-            background: sm.bg,
-            color: sm.fg,
-            fontSize: 12,
-            fontWeight: 500,
-            flexShrink: 0,
-          }}
-        >
-          <span
-            style={{
-              width: 6,
-              height: 6,
-              borderRadius: '50%',
-              background: sm.dot,
-              flexShrink: 0,
-            }}
-          />
+        <span className={styles.statusBadge} style={{ background: sm.bg, color: sm.fg }}>
+          <span className={styles.statusDot} style={{ background: sm.dot }} />
           {sm.text}
         </span>
 
         {/* cost */}
-        {card.cost > 0 && (
-          <span
-            style={{
-              fontSize: 12,
-              color: 'var(--hachi-muted)',
-              fontVariantNumeric: 'tabular-nums',
-              flexShrink: 0,
-            }}
-          >
-            {fmtUSD(card.cost)}
-          </span>
-        )}
+        {card.cost > 0 && <span className={styles.cost}>{fmtUSD(card.cost)}</span>}
 
         {/* chevron */}
-        <span
-          style={{
-            color: 'var(--hachi-muted)',
-            display: 'inline-flex',
-            transform: `rotate(${rot}deg)`,
-            transition: 'transform var(--dur) var(--ease)',
-            flexShrink: 0,
-          }}
-        >
+        <span className={styles.chevron} style={{ transform: `rotate(${rot}deg)` }}>
           <Icon name="chevron-down" size={15} />
         </span>
       </button>
 
       {/* expanded detail */}
-      {isExpanded && card.detail && (
-        <div
-          style={{
-            padding: '0 14px 14px 41px',
-            fontSize: 13,
-            lineHeight: '21px',
-            color: 'var(--hachi-muted)',
-            fontFamily: 'var(--font-mono)',
-            whiteSpace: 'pre-wrap',
-          }}
-        >
-          {card.detail}
-        </div>
-      )}
+      {isExpanded && card.detail && <div className={styles.detail}>{card.detail}</div>}
     </div>
   );
 });

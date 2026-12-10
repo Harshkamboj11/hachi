@@ -1,6 +1,7 @@
 // VoiceOption: a row in the "Talk to Hachi" menu.
 
 import { Icon } from '../../../components/icons/Icon';
+import styles from './VoiceOption.module.css';
 
 interface VoiceOptionProps {
   icon: string;
@@ -14,53 +15,16 @@ export function VoiceOption({ icon, name, desc, onPick }: VoiceOptionProps) {
     <button
       type="button"
       role="menuitem"
-      className="hachi-voice-option"
+      className={['hachi-voice-option', styles.option].filter(Boolean).join(' ')}
       onClick={onPick}
-      style={{
-        width: '100%',
-        display: 'flex',
-        alignItems: 'flex-start',
-        gap: 12,
-        padding: '12px 14px',
-        border: 'none',
-        borderBottom: '0.5px solid var(--hachi-line)',
-        background: 'transparent',
-        cursor: 'pointer',
-        textAlign: 'left',
-        font: 'inherit',
-      }}
+      style={{ background: 'transparent' }}
     >
-      <span
-        style={{
-          flexShrink: 0,
-          width: 34,
-          height: 34,
-          borderRadius: 9,
-          background: 'var(--hachi-cream)',
-          display: 'grid',
-          placeItems: 'center',
-          color: 'var(--hachi-brand)',
-        }}
-      >
+      <span className={styles.icon}>
         <Icon name={icon} size={18} />
       </span>
-      <span style={{ minWidth: 0 }}>
-        <span
-          style={{ display: 'block', fontSize: 14, fontWeight: 500, color: 'var(--hachi-ink)' }}
-        >
-          {name}
-        </span>
-        <span
-          style={{
-            display: 'block',
-            fontSize: 12.5,
-            color: 'var(--hachi-muted)',
-            lineHeight: '17px',
-            marginTop: 1,
-          }}
-        >
-          {desc}
-        </span>
+      <span className={styles.text}>
+        <span className={styles.name}>{name}</span>
+        <span className={styles.description}>{desc}</span>
       </span>
     </button>
   );

@@ -14,6 +14,7 @@ import { StreamingCursor } from './StreamingText';
 import { ActionCardRow } from './ActionCardRow';
 import { RoutineCard } from './RoutineCard';
 import { fmtRelative } from '../../../lib/ui/format';
+import styles from './MessageItem.module.css';
 
 interface MessageItemProps {
   msg: ChatMessage;
@@ -42,21 +43,16 @@ function CopyButton({ text }: { text: string }) {
   return (
     <button
       type="button"
-      className="hachi-ghost-icon-btn-bg"
+      className={[
+        'hachi-ghost-icon-btn-bg',
+        styles.copyButton,
+        copied ? styles.copyButtonCopied : styles.copyButtonIdle,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       onClick={handleCopy}
       title={copied ? 'Copied!' : 'Copy message'}
       aria-label={copied ? 'Copied!' : 'Copy message'}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 5,
-        padding: '3px 9px',
-        borderRadius: 8,
-        border: '0.5px solid var(--hachi-line)',
-        color: copied ? 'var(--hachi-success-fg)' : 'var(--hachi-muted)',
-        font: '500 12px var(--font-body)',
-        cursor: 'pointer',
-      }}
     >
       <Icon name={copied ? 'check' : 'copy'} size={13} />
       {copied ? 'Copied' : 'Copy'}
@@ -85,62 +81,22 @@ export const MessageItem = memo(function MessageItem({
   const isError = isHachi && !isStreaming && (msg.error === true || ERROR_TEXTS.has(msg.text));
 
   if (isYou) {
-    const hasAttachments = !!(msg.attachments && msg.attachments.length > 0);
+    const attachments = msg.attachments ?? [];
+    const hasAttachments = attachments.length > 0;
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+      <div className={styles.userMessage}>
         {/* attachments: chips above the bubble, right-aligned */}
         {hasAttachments && (
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: 7,
-              justifyContent: 'flex-end',
-              maxWidth: '80%',
-            }}
-          >
-            {msg.attachments!.map((a, i) => {
+          <div className={styles.attachments}>
+            {attachments.map((a, i) => {
               const meta = attMeta(a.name, a.mediaType);
               return (
-                <div
-                  key={i}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    background: 'var(--hachi-surface)',
-                    border: '0.5px solid var(--hachi-line)',
-                    borderRadius: 10,
-                    padding: '5px 9px 5px 5px',
-                  }}
-                >
-                  <div
-                    style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: 6,
-                      background: 'var(--hachi-cream)',
-                      display: 'grid',
-                      placeItems: 'center',
-                      flexShrink: 0,
-                      color: meta.tint,
-                    }}
-                  >
+                // biome-ignore lint/suspicious/noArrayIndexKey: two attachments can share a name and the list never reorders
+                <div key={i} className={styles.attachmentChip}>
+                  <div className={styles.attachmentIcon} style={{ color: meta.tint }}>
                     <Icon name={meta.icon} size={15} />
                   </div>
-                  <span
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 500,
-                      color: 'var(--hachi-ink)',
-                      maxWidth: 130,
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
-                  >
-                    {a.name}
-                  </span>
+                  <span className={styles.attachmentName}>{a.name}</span>
                 </div>
               );
             })}
@@ -148,20 +104,7 @@ export const MessageItem = memo(function MessageItem({
         )}
         {/* text bubble */}
         {msg.text && (
-          <div
-            style={{
-              maxWidth: '80%',
-              minWidth: 0,
-              background: 'var(--hachi-cream)',
-              border: '0.5px solid var(--hachi-line)',
-              borderRadius: '16px 16px 4px 16px',
-              padding: '12px 16px',
-              fontSize: 15,
-              lineHeight: '24px',
-              overflowWrap: 'anywhere',
-              wordBreak: 'break-word',
-            }}
-          >
+          <div className={styles.userBubble}>
             <Markdown text={msg.text} />
           </div>
         )}
@@ -170,47 +113,22 @@ export const MessageItem = memo(function MessageItem({
   }
 
   if (isHachi) {
-    const hasRoutine = !!(msg.routine && msg.routine.title);
+    const hasRoutine = !!msg.routine?.title;
 
     return (
-      <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+      <div className={styles.hachiMessage}>
         {/* Hachi avatar */}
-        <div
-          style={{
-            flexShrink: 0,
-            width: 34,
-            height: 34,
-            borderRadius: 10,
-            background: 'var(--hachi-cream)',
-            display: 'grid',
-            placeItems: 'center',
-            marginTop: 2,
-          }}
-        >
+        <div className={styles.avatar}>
           <HachiMark size={22} />
         </div>
 
         {/* message body */}
-        <div
-          style={{
-            flex: 1,
-            minWidth: 0,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 12,
-            paddingTop: 4,
-          }}
-        >
+        <div className={styles.body}>
           {/* text + blinking cursor */}
           <div
-            style={{
-              fontSize: 15,
-              lineHeight: '24px',
-              color: isError ? 'var(--hachi-danger)' : 'var(--hachi-ink)',
-              overflowWrap: 'anywhere',
-              wordBreak: 'break-word',
-              minWidth: 0,
-            }}
+            className={[styles.text, isError ? styles.textError : styles.textNormal]
+              .filter(Boolean)
+              .join(' ')}
           >
             <Markdown text={msg.text} isStreaming={showCursor} />
             {showCursor && <StreamingCursor />}
@@ -218,38 +136,17 @@ export const MessageItem = memo(function MessageItem({
 
           {/* action row: [Copy] [Listen] [via model] · timestamp */}
           {!showCursor && msg.text && !isError && (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                flexWrap: 'wrap',
-              }}
-            >
+            <div className={styles.actions}>
               <CopyButton text={msg.text} />
               <TtsButton text={msg.text} />
               {isLast && lastUsedModel && (
-                <span
-                  style={{
-                    fontSize: 11,
-                    color: 'var(--hachi-muted)',
-                    fontFamily: 'var(--font-mono, monospace)',
-                    opacity: 0.7,
-                  }}
-                >
-                  via {lastUsedModel}
-                </span>
+                <span className={styles.modelLabel}>via {lastUsedModel}</span>
               )}
               {msg.ts && (
                 <time
                   dateTime={new Date(msg.ts).toISOString()}
                   title={new Date(msg.ts).toLocaleString()}
-                  style={{
-                    fontSize: 11,
-                    color: 'var(--hachi-muted)',
-                    marginLeft: 'auto',
-                    fontVariantNumeric: 'tabular-nums',
-                  }}
+                  className={styles.timestamp}
                 >
                   {fmtRelative(msg.ts)}
                 </time>
@@ -261,22 +158,9 @@ export const MessageItem = memo(function MessageItem({
           {isError && onRetry && (
             <button
               type="button"
-              className="hachi-danger-outline-btn"
+              className={['hachi-danger-outline-btn', styles.retryButton].filter(Boolean).join(' ')}
               onClick={onRetry}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                height: 32,
-                padding: '0 12px',
-                borderRadius: 8,
-                border: '1px solid var(--hachi-danger)',
-                background: 'transparent',
-                color: 'var(--hachi-danger)',
-                font: '500 13px var(--font-body)',
-                cursor: 'pointer',
-                alignSelf: 'flex-start',
-              }}
+              style={{ background: 'transparent' }}
             >
               <Icon name="repeat" size={13} />
               Retry
