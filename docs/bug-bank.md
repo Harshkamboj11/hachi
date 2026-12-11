@@ -2437,6 +2437,17 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: guard every ratio of gateway token counts against a zero or smaller denominator; the estimates can be 0.
 - Locked by: `frontend/src/features/og/OgExplorer.test.tsx` (the BB-207 tests).
 
+### BB-208: Arrow keys in the OG graph moved the graph instead of the focus
+
+- Symptom: in the OG explorer's graph, pressing Down on the center node jumped into its first dependency and re-centered the graph there, and every further press walked one level deeper.
+  You could never step down to a second dependency, and Left or Up on the new center did nothing, so you couldn't step back.
+- Root cause: the arrow keys selected the next node in a list ordered left to right, then top to bottom, and selecting a node re-centers the graph on it.
+  The re-centered graph shows that node's own neighborhood, so the list the keys stepped through changed after every press, with the new center first.
+- Fix: the arrow keys move focus through the nodes on screen, and focus lights a node and its neighbors as a hover does.
+  Enter or Space selects the focused node, as a click does, and only that re-centers the graph.
+- Avoid: in a view that rearranges itself around the selection, keyboard navigation moves focus; selection stays an explicit action.
+- Locked by: `frontend/src/features/og/OgExplorer.test.tsx` (the BB-208 tests).
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
