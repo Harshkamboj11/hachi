@@ -2,6 +2,7 @@
 
 import { Icon } from '../../../components/icons/Icon';
 import { fmtUSD } from '../../../lib/ui/format';
+import styles from './RoutineRow.module.css';
 
 interface RoutineRowProps {
   routine: {
@@ -15,33 +16,17 @@ interface RoutineRowProps {
 
 export function RoutineRow({ routine: w }: RoutineRowProps) {
   return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '12px',
-        padding: '14px 16px',
-        borderBottom: '0.5px solid var(--hachi-line)',
-      }}
-    >
-      <span style={{ color: 'var(--hachi-trust)', display: 'inline-flex' }}>
+    <div className={styles.row}>
+      <span className={styles.icon}>
         <Icon name="repeat" size={17} />
       </span>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 500, fontSize: '14px' }}>{w.title}</div>
-        <div style={{ fontSize: '12px', color: 'var(--hachi-muted)', marginTop: '2px' }}>
+      <div className={styles.text}>
+        <div className={styles.title}>{w.title}</div>
+        <div className={styles.detail}>
           {w.schedule} · next {w.next}
         </div>
       </div>
-      <span
-        style={{
-          fontSize: '12px',
-          color: 'var(--hachi-muted)',
-          fontVariantNumeric: 'tabular-nums',
-        }}
-      >
-        {fmtUSD(w.cost)}/run
-      </span>
+      <span className={styles.cost}>{fmtUSD(w.cost)}/run</span>
     </div>
   );
 }

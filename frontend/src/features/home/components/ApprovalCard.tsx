@@ -17,7 +17,7 @@ function riskMeta(r: RiskKey | string): RiskMeta {
     medium: { label: 'needs care', fg: 'var(--hachi-working-fg)', bg: 'var(--hachi-working-tint)' },
     high: { label: 'high risk', fg: 'var(--hachi-danger-fg)', bg: 'var(--hachi-danger-tint)' },
   };
-  return map[r] || map['medium'];
+  return map[r] || map.medium;
 }
 
 // ---- Approval card (needs live countdown per card) ----
