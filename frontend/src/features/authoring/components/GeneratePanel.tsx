@@ -101,6 +101,7 @@ export function GeneratePanel({ draft, hasTarget, children }: GeneratePanelProps
           {draft.error}
           <button
             onClick={draft.dismissError}
+            aria-label="Dismiss"
             style={{
               marginLeft: 'auto',
               background: 'none',
