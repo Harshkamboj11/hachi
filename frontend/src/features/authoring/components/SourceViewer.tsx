@@ -4,6 +4,7 @@ import type { SourceEditor } from '../useSourceEditor';
 import { CodeView } from './CodeView';
 import { EditControls } from './EditControls';
 import { ModeToggle } from './ModeToggle';
+import styles from './SourceViewer.module.css';
 
 interface SourceViewerProps {
   target: string;
@@ -26,42 +27,14 @@ export function SourceViewer({
   isGenerating,
 }: SourceViewerProps) {
   return (
-    <div
-      style={{
-        background: 'var(--hachi-surface)',
-        border: '0.5px solid var(--hachi-line)',
-        borderRadius: 16,
-        overflow: 'hidden',
-      }}
-    >
+    <div className={styles.viewer}>
       {/* Viewer header */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          padding: '13px 16px',
-          borderBottom: '0.5px solid var(--hachi-line)',
-        }}
-      >
-        <span style={{ color: 'var(--hachi-muted)', display: 'inline-flex' }}>
+      <div className={styles.header}>
+        <span className={styles.fileIcon}>
           <Icon name="file-code" size={15} />
         </span>
         {/* Shrinks with an ellipsis, so a long name can't push the buttons out (BB-204). */}
-        <span
-          style={{
-            fontFamily: 'var(--font-mono)',
-            fontWeight: 500,
-            fontSize: 13,
-            flex: 1,
-            minWidth: 0,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {target}
-        </span>
+        <span className={styles.fileName}>{target}</span>
 
         {/* Diff / Source toggle (hidden in edit mode) */}
         {!editor.active && <ModeToggle isDiff={isDiff} onChange={onModeChange} />}
@@ -77,21 +50,7 @@ export function SourceViewer({
           onChange={(e) => editor.setContent(e.target.value)}
           spellCheck={false}
           aria-label="Source editor"
-          style={{
-            display: 'block',
-            width: '100%',
-            minHeight: 380,
-            padding: '12px 16px',
-            background: 'var(--hachi-canvas)',
-            color: 'var(--hachi-ink)',
-            fontFamily: 'var(--font-mono)',
-            fontSize: 12.5,
-            lineHeight: '22px',
-            border: 'none',
-            outline: 'none',
-            resize: 'vertical',
-            boxSizing: 'border-box',
-          }}
+          className={styles.editor}
         />
       ) : (
         <CodeView

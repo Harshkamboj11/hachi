@@ -72,6 +72,7 @@ afterEach(() => {
 
 describe('Authoring: inline styles must not shadow hover and focus rules (BB-205)', () => {
   it('the targets list and the read-only viewer', () => {
+    expect(Object.keys(MODULES).length).toBeGreaterThanOrEqual(10);
     const { container } = show();
     expect(screen.getByRole('button', { name: 'Edit' })).toBeTruthy();
     expect(findings(container, 3)).toEqual([]);

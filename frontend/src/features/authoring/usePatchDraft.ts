@@ -37,6 +37,7 @@ export function usePatchDraft(target: string): PatchDraft {
   // Reset prompt and stale patch when the selected target changes.
   // Clearing generatedDiff prevents a prior target's diff from appearing under
   // the new target's name and being accidentally applied.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: target is the trigger, not an input.
   useEffect(() => {
     draftFor.current += 1;
     setPrompt('');

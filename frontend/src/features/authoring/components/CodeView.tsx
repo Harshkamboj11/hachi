@@ -1,6 +1,7 @@
 import { Icon } from '../../../components/icons/Icon';
 import type { DiffLine } from '../../../lib/data/types';
 import { CodeLine } from './CodeLine';
+import styles from './CodeView.module.css';
 
 interface CodeViewProps {
   lines: DiffLine[];
@@ -12,45 +13,22 @@ interface CodeViewProps {
 /** The read-only code: the fetch error, a placeholder, or the highlighted lines. */
 export function CodeView({ lines, isDiff, fetchError, isGenerating }: CodeViewProps) {
   return (
-    <div
-      className="hachi-scroll"
-      style={{
-        background: 'var(--hachi-canvas)',
-        maxHeight: 380,
-        overflow: 'auto',
-        padding: '12px 0',
-      }}
-    >
+    <div className={['hachi-scroll', styles.view].filter(Boolean).join(' ')}>
       {/* HACHI-019: surface source-fetch errors inline instead of swallowing them */}
       {fetchError ? (
-        <div
-          style={{
-            padding: '24px',
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: 8,
-            color: 'var(--hachi-danger)',
-            fontSize: 13,
-            lineHeight: '20px',
-          }}
-        >
+        <div className={styles.error}>
           <Icon name="x" size={14} />
           <span>{fetchError}</span>
         </div>
       ) : lines.length === 0 ? (
-        <div
-          style={{
-            padding: '32px 24px',
-            textAlign: 'center',
-            fontSize: 12.5,
-            color: 'var(--hachi-muted)',
-            fontFamily: 'var(--font-mono)',
-          }}
-        >
+        <div className={styles.placeholder}>
           {isGenerating ? 'Generating…' : 'Select a target to view its source.'}
         </div>
       ) : (
-        lines.map((l, i) => <CodeLine key={i} line={l} index={i} isDiff={isDiff} />)
+        lines.map((l, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: lines have no ids, and a line's place in the file is what identifies it
+          <CodeLine key={i} line={l} index={i} isDiff={isDiff} />
+        ))
       )}
     </div>
   );

@@ -1,5 +1,6 @@
 import { Icon } from '../../../components/icons/Icon';
 import type { AuthTarget } from '../../../lib/data/types';
+import styles from './TargetList.module.css';
 
 const AUTH_KIND_ICON: Record<AuthTarget['kind'], string> = {
   brain: 'brain',
@@ -16,37 +17,21 @@ interface TargetListProps {
 /** The editable targets, with the selected one marked and a dot on each unsaved one. */
 export function TargetList({ targets, selected, onSelect }: TargetListProps) {
   return (
-    <div
-      style={{
-        background: 'var(--hachi-surface)',
-        border: '0.5px solid var(--hachi-line)',
-        borderRadius: 16,
-        padding: 14,
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          fontSize: 13,
-          color: 'var(--hachi-muted)',
-          marginBottom: 12,
-          padding: '0 2px',
-        }}
-      >
+    <div className={styles.card}>
+      <div className={styles.heading}>
         <Icon name="folder" size={15} />
         Targets
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <div className={styles.rows}>
         {targets.map((t) => {
           const isSelected = t.name === selected;
 
           return (
+            // biome-ignore lint/a11y/useSemanticElements: a native button would bring its own font, alignment, and padding to the row
             <div
               key={t.name}
-              className="hachi-auth-target-row"
+              className={['hachi-auth-target-row', styles.row].filter(Boolean).join(' ')}
               role="button"
               tabIndex={0}
               aria-current={isSelected ? 'true' : undefined}
@@ -57,42 +42,12 @@ export function TargetList({ targets, selected, onSelect }: TargetListProps) {
                   onSelect(t.name);
                 }
               }}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 9,
-                padding: '8px 10px',
-                borderRadius: 8,
-                cursor: 'pointer',
-                transition: 'background var(--dur-fast) var(--ease)',
-              }}
             >
-              <span style={{ color: 'var(--hachi-muted)', display: 'inline-flex' }}>
+              <span className={styles.kindIcon}>
                 <Icon name={AUTH_KIND_ICON[t.kind] ?? 'file-code'} size={13} />
               </span>
-              <span
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 12.5,
-                  flex: 1,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {t.name}
-              </span>
-              {t.dirty && (
-                <span
-                  style={{
-                    width: 7,
-                    height: 7,
-                    borderRadius: '50%',
-                    background: 'var(--hachi-working)',
-                    flexShrink: 0,
-                  }}
-                />
-              )}
+              <span className={styles.name}>{t.name}</span>
+              {t.dirty && <span className={styles.dirtyDot} />}
             </div>
           );
         })}

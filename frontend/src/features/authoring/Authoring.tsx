@@ -18,6 +18,7 @@ import { PatchSummary } from './components/PatchSummary';
 import { SaveErrorBanner } from './components/SaveErrorBanner';
 import { SourceViewer } from './components/SourceViewer';
 import { TargetList } from './components/TargetList';
+import styles from './Authoring.module.css';
 
 const AUTHORING_WHY =
   'Pass 1 reads only the index (~30 tokens) to route to the right node. Pass 2 reads dense summaries. Pass 3 reads full content only when needed. Most queries never reach it.';
@@ -56,65 +57,32 @@ export function Authoring() {
   const editor = useSourceEditor(authSel, plainSource);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <div className={styles.root}>
       {/* Header */}
-      <div
-        className="hachi-auth-header"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 16,
-          padding: '0 32px',
-          height: 68,
-          flexShrink: 0,
-          borderBottom: '0.5px solid var(--hachi-line)',
-        }}
-      >
-        <h1
-          style={{
-            margin: 0,
-            fontFamily: 'var(--font-display)',
-            fontWeight: 500,
-            fontSize: 22,
-            lineHeight: '26px',
-          }}
-        >
-          Authoring
-        </h1>
-        <span style={{ fontSize: 13, color: 'var(--hachi-muted)' }}>
+      <div className={styles.header}>
+        <h1 className={styles.title}>Authoring</h1>
+        <span className={styles.subtitle}>
           edit Hachi's own brain, and review every change first
         </span>
       </div>
 
       {/* Scrollable body */}
-      <div
-        className="hachi-scroll hachi-auth-body"
-        style={{ flex: 1, overflow: 'auto', padding: '24px 32px 64px' }}
-      >
-        <div style={{ maxWidth: 1000, margin: '0 auto' }}>
+      <div className={['hachi-scroll', styles.body].filter(Boolean).join(' ')}>
+        <div className={styles.column}>
           {/* E6-T1: .og explainer panel */}
           <OgExplainer
             headline=""
             body={
               <>
-                Skills use the{' '}
-                <strong style={{ fontFamily: 'var(--font-mono)', fontSize: 12 }}>.og</strong>{' '}
-                format: a 3-pass graph that cuts token usage by up to 70 % vs. loading entire files.
+                Skills use the <strong className={styles.ogFormat}>.og</strong> format: a 3-pass
+                graph that cuts token usage by up to 70 % vs. loading entire files.
               </>
             }
             whyTooltip={AUTHORING_WHY}
           />
 
           {/* Lead copy */}
-          <div
-            style={{
-              fontSize: 14,
-              color: 'var(--hachi-muted)',
-              lineHeight: '22px',
-              maxWidth: 740,
-              marginBottom: 18,
-            }}
-          >
+          <div className={styles.lead}>
             Generate a patch, review the diff, then apply or reject. Nothing is written silently.
             You hold the leash here too.
           </div>
@@ -124,20 +92,12 @@ export function Authoring() {
             <NoTargets />
           ) : (
             /* Two-column layout */
-            <div
-              className="hachi-auth-grid"
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '260px minmax(0,1fr)',
-                gap: 16,
-                alignItems: 'start',
-              }}
-            >
+            <div className={styles.grid}>
               {/* ---- Left: targets list ---- */}
               <TargetList targets={authTargets} selected={authSel} onSelect={selectAuthTarget} />
 
               {/* ---- Right: viewer + generate panel ---- */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div className={styles.rightColumn}>
                 {/* Diff / Source viewer */}
                 <SourceViewer
                   target={authSel}

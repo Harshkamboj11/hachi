@@ -1,4 +1,5 @@
 import { Icon } from '../../../components/icons/Icon';
+import styles from './SaveErrorBanner.module.css';
 
 interface SaveErrorBannerProps {
   message: string;
@@ -8,33 +9,14 @@ interface SaveErrorBannerProps {
 /** Why the manual edit didn't save, with a button to dismiss it. */
 export function SaveErrorBanner({ message, onDismiss }: SaveErrorBannerProps) {
   return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 8,
-        padding: '10px 14px',
-        background: 'rgba(192,57,43,0.10)',
-        border: '0.5px solid var(--hachi-danger)',
-        borderRadius: 10,
-        fontSize: 13,
-        color: 'var(--hachi-danger)',
-      }}
-    >
+    <div className={styles.banner}>
       <Icon name="x" size={14} />
-      <span style={{ flex: 1 }}>{message}</span>
+      <span className={styles.message}>{message}</span>
       <button
+        type="button"
         onClick={onDismiss}
         aria-label="Dismiss"
-        style={{
-          background: 'none',
-          border: 'none',
-          padding: 0,
-          cursor: 'pointer',
-          color: 'var(--hachi-danger)',
-          display: 'inline-flex',
-          alignItems: 'center',
-        }}
+        className={styles.dismissButton}
       >
         <Icon name="x" size={12} />
       </button>
