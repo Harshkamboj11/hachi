@@ -108,7 +108,10 @@ export const ConversationComposer = memo(function ConversationComposer({
 
   const firstToken = composer.startsWith('/') ? composer.split(' ')[0] : '';
   const filtered = SLASH_ITEMS.filter((i) => i.cmd.startsWith(firstToken));
-  const menuVisible = slashOpen && !slashDismissed && filtered.length > 0;
+  // Once a space follows the command, you're typing its argument, so the menu
+  // closes and Enter sends (BB-200).
+  const commandComplete = composer.startsWith('/') && composer.includes(' ');
+  const menuVisible = slashOpen && !slashDismissed && !commandComplete && filtered.length > 0;
 
   // Drive slashIdx: 0 when menu opens or filtered list changes, -1 when hidden
   // biome-ignore lint/correctness/useExhaustiveDependencies: a change in the filtered count resets the highlight to the first item
@@ -349,7 +352,7 @@ export const ConversationComposer = memo(function ConversationComposer({
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-      if (slashOpen) {
+      if (menuVisible) {
         if (e.key === 'ArrowDown') {
           e.preventDefault();
           setSlashIdx((i) => Math.min(i + 1, Math.max(0, filtered.length - 1)));
@@ -376,7 +379,7 @@ export const ConversationComposer = memo(function ConversationComposer({
         if (canSend) startTask(composer);
       }
     },
-    [slashOpen, slashIdx, filtered, canSend, composer, startTask, handleSlashPick],
+    [menuVisible, slashIdx, filtered, canSend, composer, startTask, handleSlashPick],
   );
 
   const dictating = voiceMode === 'dictate';

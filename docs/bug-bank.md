@@ -2345,6 +2345,14 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: when a screen uses a new icon name, add its shape to `Icon.tsx` in the same change.
 - Locked by: `frontend/src/components/icons/Icon.test.tsx` ("renders real markup for every icon name in the source").
 
+### BB-200: Enter couldn't send a slash command with an argument
+
+- Symptom: in the conversation composer, Enter on `/remember my dog is called Hachi` rewrote the draft to `/remember ` and dropped the argument, Enter on a completed `/memory ` picked the command again instead of sending, and after Escape hid the menu Enter did nothing; only the send button worked.
+- Root cause: `ConversationComposer` (`frontend/src/features/conversation/components/ConversationComposer.tsx`) kept the slash menu open while the first word still matched a command, even after a space, and its key handler checked the store's `slashOpen` (the draft starts with `/`) instead of whether the menu was showing, so Enter always went to the menu.
+- Fix: the menu closes once a space follows the command, and the key handler acts on the menu only while it is visible.
+- Avoid: route keys to a popup only while the popup is on screen, not on the condition that first opened it.
+- Locked by: `frontend/src/features/conversation/components/ConversationComposer.test.tsx` (the four BB-200 tests).
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
