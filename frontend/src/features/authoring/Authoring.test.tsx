@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useStore } from '../../lib/store/store';
 import type { AuthTarget, DiffLine } from '../../lib/data/types';
-import { Authoring } from '../../routes/authoring';
+import { Authoring } from './Authoring';
 
 // Pins what the Authoring screen shows and does, so moving it into its own
 // components can't change it.

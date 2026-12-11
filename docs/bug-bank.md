@@ -1120,7 +1120,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   Switching `authSel` did not reset it, so any previously-applied target would show the badge on every subsequent target.
 - Fix: replaced `authApplied: boolean` with `authAppliedTarget: string | null`.
   `applyPatch()` sets it to the current `authSel`; `revertPatch()` clears it to `null`.
-  In `authoring.tsx`, `const authApplied = authAppliedTarget === authSel`, so a different selected target doesn't match and no reset is needed.
+  In `features/authoring/Authoring.tsx`, `const authApplied = authAppliedTarget === authSel`, so a different selected target doesn't match and no reset is needed.
 - Avoid: never use a global boolean flag for "this action was performed" when the action is scoped to a selected item; track the item identity instead.
 - Locked by: `frontend/src/lib/store/store.test.ts` (the `applyPatch` per-target applied-state tests, BB-81).
 
