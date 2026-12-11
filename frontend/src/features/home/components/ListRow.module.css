@@ -7,8 +7,15 @@
 }
 
 .icon {
-  color: var(--hachi-success);
   display: inline-flex;
+}
+
+.trust {
+  color: var(--hachi-trust);
+}
+
+.success {
+  color: var(--hachi-success);
 }
 
 .text {
