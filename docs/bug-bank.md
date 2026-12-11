@@ -2448,6 +2448,17 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: in a view that rearranges itself around the selection, keyboard navigation moves focus; selection stays an explicit action.
 - Locked by: `frontend/src/features/og/OgExplorer.test.tsx` (the BB-208 tests).
 
+### BB-209: The OG explorer said the skill index was empty while it loaded
+
+- Symptom: until the OG explorer's first load ended, it said "Skill index is empty", that the gateway was connected but no `.og` skills had been indexed, and its stat cards read 0 nodes, 0.0K, 0, and 0%.
+  On a slow gateway that false message stayed up for as long as the load took.
+- Root cause: the screen showed the empty state whenever it had no nodes, and `loadOg` set no `loaded` flag, so the screen couldn't tell a load in flight from an empty index.
+  The other data screens keep a flag in the store's `loaded` record and show `PendingCard` until it is set.
+- Fix: `loaded` has an `og` flag, which `loadOg` sets when its first fetch ends, whether it succeeds or fails, and in mock mode before it returns (BB-197).
+  Until then the graph card shows `PendingCard` ("Loading the graph…") and the stat cards show an empty value.
+- Avoid: a screen whose data arrives from a loader shows a loading state until the loader's `loaded` flag is set, never its empty state.
+- Locked by: `frontend/src/features/og/OgExplorer.test.tsx` (the BB-209 tests), `frontend/src/lib/data/domains/og.test.ts`, and the og case in `frontend/src/lib/data/domains/loadedInMockMode.test.ts`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

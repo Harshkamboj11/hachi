@@ -1,4 +1,5 @@
 import { Icon } from '../../../components/icons/Icon';
+import { PendingCard } from '../../../components/ui/PendingCard';
 import type { OgNode } from '../../../lib/data/types';
 import { EmptyGraph } from './EmptyGraph';
 import { GraphPanel } from './GraphPanel';
@@ -10,6 +11,8 @@ interface GraphCardProps {
   ogSel: string;
   ogView: 'graph' | 'tree';
   ogHover: string | null;
+  /** False until the first load ends (BB-209). */
+  loaded: boolean;
   reconnecting: boolean;
   setOgSel: (id: string) => void;
   setOgView: (v: 'graph' | 'tree') => void;
@@ -22,6 +25,7 @@ export function GraphCard({
   ogSel,
   ogView,
   ogHover,
+  loaded,
   reconnecting,
   setOgSel,
   setOgView,
@@ -65,7 +69,9 @@ export function GraphCard({
       </div>
 
       {/* Branch empty state copy: disconnected vs. connected-but-empty index */}
-      {nodes.length === 0 ? (
+      {!loaded ? (
+        <PendingCard label="Loading the graph…" />
+      ) : nodes.length === 0 ? (
         <EmptyGraph reconnecting={reconnecting} />
       ) : (
         <>
