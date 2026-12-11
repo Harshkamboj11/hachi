@@ -1,4 +1,5 @@
 import type { OgNode } from '../../../lib/data/types';
+import { EMPTY_VALUE } from '../../../lib/ui/format';
 
 interface SavingsBarProps {
   dn: OgNode;
@@ -6,8 +7,12 @@ interface SavingsBarProps {
 
 /** How much smaller the index pass is than the whole node, as a figure and a bar. */
 export function SavingsBar({ dn }: SavingsBarProps) {
-  const savedPct = Math.round((1 - dn.index / dn.full) * 100);
-  const barWidth = Math.round((dn.index / dn.full) * 100);
+  // BB-207: a node with no full content (only a summary) has nothing to compare
+  // against, and one whose index pass costs more than its full pass saves nothing.
+  const hasFull = dn.full > 0;
+  const savedPct = hasFull ? Math.round((1 - dn.index / dn.full) * 100) : 0;
+  const saves = hasFull && savedPct >= 0;
+  const barWidth = hasFull ? Math.min(100, Math.round((dn.index / dn.full) * 100)) : 0;
 
   return (
     <div style={{ marginTop: 18 }}>
@@ -23,11 +28,17 @@ export function SavingsBar({ dn }: SavingsBarProps) {
         <span
           style={{
             fontFamily: 'var(--font-mono)',
-            color: 'var(--hachi-success)',
+            color: saves ? 'var(--hachi-success)' : 'var(--hachi-muted)',
           }}
         >
-          {'−'}
-          {savedPct}% tokens
+          {hasFull ? (
+            <>
+              {saves ? '−' : '+'}
+              {Math.abs(savedPct)}% tokens
+            </>
+          ) : (
+            EMPTY_VALUE
+          )}
         </span>
       </div>
       <div
@@ -59,27 +70,29 @@ export function SavingsBar({ dn }: SavingsBarProps) {
             vs full: {dn.full} tok
           </span>
         </div>
-        <div
-          style={{
-            width: `${barWidth}%`,
-            height: '100%',
-            background: 'var(--hachi-brand)',
-            display: 'grid',
-            placeItems: 'center',
-            minWidth: 52,
-          }}
-        >
-          <span
+        {hasFull && (
+          <div
             style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: 11,
-              color: 'var(--hachi-canvas)',
-              fontWeight: 500,
+              width: `${barWidth}%`,
+              height: '100%',
+              background: 'var(--hachi-brand)',
+              display: 'grid',
+              placeItems: 'center',
+              minWidth: 52,
             }}
           >
-            {dn.index}
-          </span>
-        </div>
+            <span
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: 11,
+                color: 'var(--hachi-canvas)',
+                fontWeight: 500,
+              }}
+            >
+              {dn.index}
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );
