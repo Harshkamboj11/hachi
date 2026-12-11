@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useStore } from '../../lib/store/store';
 import type { OgNode } from '../../lib/data/types';
-import { OgExplorer } from '../../routes/og';
+import { OgExplorer } from './OgExplorer';
 
 // Pins what the OG explorer shows and does, so moving it into its own
 // components can't change it.
