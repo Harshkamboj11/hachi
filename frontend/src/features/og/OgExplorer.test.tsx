@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useStore } from '../../lib/store/store';
 import type { OgNode } from '../../lib/data/types';
 import { EMPTY_VALUE } from '../../lib/ui/format';
@@ -42,6 +42,7 @@ function show(state: Partial<ReturnType<typeof useStore.getState>> = {}) {
     ogSel: 'brain',
     ogView: 'graph',
     reconnecting: false,
+    loaded: { ...INITIAL.loaded, og: true },
     ...state,
   });
   return render(<OgExplorer />);
@@ -547,5 +548,31 @@ describe('OgExplorer savings for nodes the ratio doesn’t fit (BB-207)', () => 
     expect(within(card).getByText('+50% tokens')).toBeTruthy();
     const bar = within(card).getByText('9', { selector: 'span' }).parentElement;
     expect(bar?.style.width).toBe('100%');
+  });
+});
+
+describe('OgExplorer while the graph loads (BB-209)', () => {
+  const loading = { ...INITIAL.loaded, og: false };
+
+  it('shows a loading state, not the empty index, until the first load ends', () => {
+    show({ ogNodes: [], loaded: loading });
+    expect(screen.getByRole('status').textContent).toContain('Loading the graph…');
+    expect(screen.queryByText('Skill index is empty')).toBeNull();
+    expect(screen.queryByText('Not connected')).toBeNull();
+  });
+
+  it('shows no figures in the stat cards until the first load ends', () => {
+    show({ ogNodes: [], loaded: loading });
+    for (const label of ['Nodes', 'If fully loaded', 'Index-pass cost', 'Tokens avoided']) {
+      expect(stat(label)).toBe(EMPTY_VALUE);
+    }
+  });
+
+  it('shows the empty index once the load ends with no nodes', () => {
+    show({ ogNodes: [], loaded: loading });
+    act(() => useStore.setState({ loaded: { ...loading, og: true } }));
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByText('Skill index is empty')).toBeTruthy();
+    expect(stat('Nodes')).toBe('0');
   });
 });

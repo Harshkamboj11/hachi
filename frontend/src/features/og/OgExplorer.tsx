@@ -24,6 +24,8 @@ export function OgExplorer() {
   const setOgView = useStore((s) => s.setOgView);
   // HACHI-016: distinguish disconnected vs. connected-but-empty skill index
   const reconnecting = useStore((s) => s.reconnecting);
+  // BB-209: and both from a first load that hasn't ended yet
+  const loaded = useStore((s) => s.loaded.og);
 
   // fetch live data on mount (idempotent; bootstrapLiveData also fires on app mount)
   useEffect(() => {
@@ -110,7 +112,7 @@ export function OgExplorer() {
           </div>
 
           {/* stat cards */}
-          <GraphStats nodes={ogNodes} />
+          <GraphStats nodes={ogNodes} loaded={loaded} />
 
           {/* main two-column area */}
           <div
@@ -128,6 +130,7 @@ export function OgExplorer() {
               ogSel={ogSel}
               ogView={ogView}
               ogHover={ogHover}
+              loaded={loaded}
               reconnecting={reconnecting}
               setOgSel={setOgSel}
               setOgView={setOgView}
