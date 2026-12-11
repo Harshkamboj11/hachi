@@ -2,10 +2,10 @@
 // under a Hachi message.
 
 import React from 'react';
-import { useStore } from '../../lib/store/store';
-import { Icon } from '../icons/Icon';
-import type { ChatMessage } from '../../lib/data/types';
-import { fmtUSD } from './helpers';
+import { useStore } from '../../../lib/store/store';
+import { Icon } from '../../../components/icons/Icon';
+import type { ChatMessage } from '../../../lib/data/types';
+import { fmtUSD } from '../../../lib/ui/format';
 
 interface RoutineCardProps {
   routine: NonNullable<ChatMessage['routine']>;

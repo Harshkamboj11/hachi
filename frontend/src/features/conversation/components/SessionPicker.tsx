@@ -2,9 +2,9 @@
 // conversation header.
 
 import { useEffect, useRef } from 'react';
-import { Icon } from '../icons/Icon';
-import { ConfirmButton } from '../ui/ConfirmButton';
-import type { Session } from '../../lib/data/types';
+import { Icon } from '../../../components/icons/Icon';
+import { ConfirmButton } from '../../../components/ui/ConfirmButton';
+import type { Session } from '../../../lib/data/types';
 
 interface SessionPickerProps {
   sessions: Session[];

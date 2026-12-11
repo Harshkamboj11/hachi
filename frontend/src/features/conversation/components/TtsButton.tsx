@@ -2,7 +2,7 @@
 // Hachi message, backed by the browser's SpeechSynthesis API.
 
 import { useState } from 'react';
-import { Icon } from '../icons/Icon';
+import { Icon } from '../../../components/icons/Icon';
 
 export function TtsButton({ text }: { text: string }) {
   const [speaking, setSpeaking] = useState(false);

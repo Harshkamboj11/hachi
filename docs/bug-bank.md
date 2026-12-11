@@ -667,7 +667,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   - Implemented (`handle_slash_command` in `src/hachi/gateway/slash_commands.py`): `/memory <query>` now calls the same `control_plane.memory_recall()` backing `GET /memory/recall` and renders the hits as text; `/remember <fact>` now calls the same `control_plane.add_memory_fact(group="user_profile", ...)` backing `POST /memory/facts`.
     Both return a usage hint when called with no argument instead of silently no-op'ing.
     `_SLASH_HELP_TEXT` updated to list them.
-  - Deleted from `README.md`'s slash-command line and (where present) the frontend composer's `SLASH_ITEMS` (`frontend/src/components/conversation/ConversationComposer.tsx`): `/clear`, `/compact`, `/new`, `/plan`, `/deep-research`, `/settings`, `/setup`, `/quit`.
+  - Deleted from `README.md`'s slash-command line and (where present) the frontend composer's `SLASH_ITEMS` (`frontend/src/features/conversation/components/ConversationComposer.tsx`): `/clear`, `/compact`, `/new`, `/plan`, `/deep-research`, `/settings`, `/setup`, `/quit`.
     They have no backing endpoint reachable from a text-reply-only slash handler, and building the client-side plumbing for each is non-trivial new work, not a wire-in.
     Also deleted the frontend-only fakes `/routine`, `/dry-run`, `/budget`, `/delegate` (zero backing anywhere).
   - Deliberately not implemented (flagged, not silently dropped): `/forget <query>`.

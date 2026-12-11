@@ -17,9 +17,9 @@
 // component watches that to know when to speak and resume listening.
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Icon } from '../icons/Icon';
-import { HachiMark } from '../brand/HachiMark';
-import { speakText } from '../../lib/data/domains/voice';
+import { Icon } from '../../../components/icons/Icon';
+import { HachiMark } from '../../../components/brand/HachiMark';
+import { speakText } from '../../../lib/data/domains/voice';
 import {
   startRecognition,
   browserSpeak,
@@ -27,8 +27,8 @@ import {
   browserSpeechSupported,
   pickAudioMime,
   type RecognizerHandle,
-} from '../../lib/voice/speech';
-import { transcribeAudio } from '../../lib/data/domains/voice';
+} from '../../../lib/voice/speech';
+import { transcribeAudio } from '../../../lib/data/domains/voice';
 
 type Phase = 'idle' | 'listening' | 'thinking' | 'speaking';
 type Engine = 'gateway' | 'browser' | 'none';
