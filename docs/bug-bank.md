@@ -2393,6 +2393,21 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: when a wrapper turns errors into a toast, return whether the call worked, so callers don't treat a failure as done.
 - Locked by: `frontend/src/features/authoring/Authoring.test.tsx` (the apply failure test) and `frontend/src/lib/data/domains/authoring.test.ts` (the `applyAuthoring` result tests).
 
+### BB-204: The authoring screen ran off the right edge of a phone
+
+- Symptom: on a phone, the Authoring screen's targets list, code viewer, and generate panel were wider than the screen.
+  The Diff and Source toggle, Edit, Generate, Reject, and Apply sat past the right edge, out of reach.
+  Any `.og` file with a line longer than about 40 characters did it, and so did a long target name.
+  Once the grid fit, the viewer header still cut off Edit, because the file name beside it couldn't shrink, and the patch summary squeezed "Apply patch" onto two lines and past its row (at tablet width too).
+- Root cause: at phone width, `responsive.css` stacks the grid with `grid-template-columns: 1fr`.
+  A bare `1fr` track is `minmax(auto, 1fr)`, so the column can't shrink below its widest unbreakable content, and the code lines (`white-space: pre`) and target names (`nowrap`) are unbreakable.
+  The desktop grid avoids this with `minmax(0, 1fr)`, and the phone rule dropped the zero minimum.
+  In the viewer header and the patch summary, the name and the summary text are flex items, which by default can't shrink below their longest word either.
+- Fix: the phone rule uses `minmax(0, 1fr)`, so the column fits the screen and long lines and names are clipped inside it, as they are on a desktop.
+  The viewer's file name shrinks with an ellipsis, and the patch summary wraps its actions onto their own line when the text needs the room.
+- Avoid: a grid track that holds code, `nowrap` text, or other unbreakable content needs a zero minimum, `minmax(0, 1fr)`, not a bare `1fr`.
+- Locked by: `frontend/tests/authoring-phone.test.ts`, which reads the phone rule and fails when its flexible track has no zero minimum, and `frontend/src/features/authoring/Authoring.test.tsx` (the narrow screen tests), which pin the styles that let the header name and the summary give way.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

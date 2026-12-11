@@ -259,9 +259,10 @@
     padding: 16px 16px 64px !important;
   }
 
-  /* Two-column grid (260px left + right): stack to single column */
+  /* Two-column grid (260px left + right): stack to single column. The zero minimum
+     lets it shrink below its widest code line or target name (BB-204). */
   .hachi-auth-grid {
-    grid-template-columns: 1fr !important;
+    grid-template-columns: minmax(0, 1fr) !important;
   }
 
   /* ── Run / Operator ── */

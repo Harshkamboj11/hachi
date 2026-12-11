@@ -422,6 +422,31 @@ describe('Authoring apply failure (BB-203)', () => {
   });
 });
 
+// BB-204: on a narrow screen these rows must give way to their buttons. jsdom has no
+// layout, so this pins the styles that let them; tests/authoring-phone.test.ts pins the grid.
+describe('Authoring on a narrow screen (BB-204)', () => {
+  it('lets the open file name shrink, so the mode toggle and Edit stay in view', () => {
+    show();
+    const header = screen.getByRole('button', { name: 'Edit' }).parentElement;
+    if (!header) throw new Error('no viewer header');
+    const name = within(header).getByText('deep_research.og');
+    expect(name.style.minWidth).toBe('0px');
+    expect(name.style.overflow).toBe('hidden');
+    expect(name.style.textOverflow).toBe('ellipsis');
+    expect(name.style.whiteSpace).toBe('nowrap');
+  });
+
+  it('moves the patch actions to their own line when the summary needs the room', async () => {
+    show();
+    typePrompt('raise the budget');
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    const summary = await screen.findByText('+2 −1 lines · deep_research.og');
+    expect(summary.parentElement?.style.flexWrap).toBe('wrap');
+    expect(summary.style.minWidth).toBe('0px');
+    expect(summary.style.overflowWrap).toBe('anywhere');
+  });
+});
+
 describe('Authoring applied patch', () => {
   it('shows the applied badge, Revert, and where it was written', () => {
     show({ authAppliedTarget: 'deep_research.og' });
