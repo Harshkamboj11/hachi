@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useStore } from '../../lib/store/store';
 import type { OgNode } from '../../lib/data/types';
+import { EMPTY_VALUE } from '../../lib/ui/format';
 import { OgExplorer } from './OgExplorer';
 
 // Pins what the OG explorer shows and does, so moving it into its own
@@ -494,5 +495,30 @@ describe('OgExplorer details', () => {
   it('leaves out Used by when nothing uses the node', () => {
     show();
     expect(within(links()).queryByText('Used by')).toBeNull();
+  });
+});
+
+describe('OgExplorer savings for nodes the ratio doesn’t fit (BB-207)', () => {
+  function passes(): HTMLElement {
+    const el = screen.getByText('Three-pass read').parentElement;
+    if (!el) throw new Error('no three-pass card');
+    return el;
+  }
+
+  it('shows an empty value and no bar for a node with no full content', () => {
+    show({ ogNodes: [...NODES, node('identity', 'skill', 4, 18, 0)], ogSel: 'identity' });
+    const card = passes();
+    expect(card.textContent).not.toMatch(/Infinity|NaN/);
+    expect(within(card).getByText(EMPTY_VALUE)).toBeTruthy();
+    expect(within(card).getByText('vs full: 0 tok')).toBeTruthy();
+    expect(within(card).queryByText('4', { selector: 'span' })).toBeNull();
+  });
+
+  it('shows the extra cost when the index pass is bigger than the full pass', () => {
+    show({ ogNodes: [...NODES, node('tiny', 'leaf', 9, 40, 6)], ogSel: 'tiny' });
+    const card = passes();
+    expect(within(card).getByText('+50% tokens')).toBeTruthy();
+    const bar = within(card).getByText('9', { selector: 'span' }).parentElement;
+    expect(bar?.style.width).toBe('100%');
   });
 });

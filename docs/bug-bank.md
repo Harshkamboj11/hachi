@@ -2427,6 +2427,16 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: give every icon-only button an `aria-label`.
 - Locked by: `frontend/src/features/authoring/Authoring.test.tsx` (the dismiss button tests), which find the buttons by role and name.
 
+### BB-207: The OG explorer divided by a full pass of zero
+
+- Symptom: selecting a node with only a summary in the OG explorer showed `−-Infinity% tokens`, and its bar fell back to its minimum width.
+  A node whose index pass cost more than its full pass, such as a short body with many keywords, showed a doubled minus like `−-50% tokens`, and its bar ran past the end of its track, over the "vs full" label.
+- Root cause: the detail card's savings line divided the index tokens by the full tokens and printed a fixed `−` before the result.
+  The gateway estimates the full pass from a node's heavy blocks (`og_graph_from_engine`), so a node without them gets 0, while the index pass (name and keywords) is at least 1 token.
+- Fix: `SavingsBar` shows an empty value and no bar fill when the full pass is 0, prints a `+` and the muted color when the index pass costs more, and stops the bar at the end of its track.
+- Avoid: guard every ratio of gateway token counts against a zero or smaller denominator; the estimates can be 0.
+- Locked by: `frontend/src/features/og/OgExplorer.test.tsx` (the BB-207 tests).
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
