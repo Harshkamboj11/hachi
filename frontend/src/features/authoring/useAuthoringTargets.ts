@@ -30,8 +30,7 @@ export function useAuthoringTargets(): string | null {
         selectAuthTarget(targets[0].name);
       }
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [selectAuthTarget]);
 
   // When the selected target changes, fetch its source.
   // Guard: only fetch when authSel is in the live targets set.

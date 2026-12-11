@@ -8,8 +8,7 @@ export function tokenize(line: string): TokenPart[] {
   const parts: TokenPart[] = [];
   const re = /("[^"]*"|@\w+|\b(?:node|pass|tools|budget|strategy|cite|required|max_subagents)\b)/g;
   let last = 0;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(line)) !== null) {
+  for (const m of line.matchAll(re)) {
     if (m.index > last) {
       parts.push({ text: line.slice(last, m.index), color: 'var(--hachi-ink)' });
     }

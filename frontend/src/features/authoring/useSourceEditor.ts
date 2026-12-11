@@ -53,6 +53,7 @@ export function useSourceEditor(target: string, source: string): SourceEditor {
   }
 
   // Exit edit mode when the selected target changes
+  // biome-ignore lint/correctness/useExhaustiveDependencies: target is the trigger, not an input.
   useEffect(() => {
     setEditMode(false);
     setSaveError(null);

@@ -1,4 +1,5 @@
 import { Icon } from '../../../components/icons/Icon';
+import styles from './PatchSummary.module.css';
 
 interface PatchSummaryProps {
   target: string;
@@ -26,79 +27,27 @@ export function PatchSummary({
     <>
       {/* Patch summary row: only shown when a diff exists */}
       {(hasDiff || applied) && (
-        <div
-          style={{
-            display: 'flex',
-            // Without room for both, the actions take their own line (BB-204).
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: 12,
-            padding: '12px 14px',
-            background: 'var(--hachi-cream)',
-            border: '0.5px solid var(--hachi-line)',
-            borderRadius: 10,
-          }}
-        >
+        <div className={styles.summary}>
           {/* Applied badge */}
           {applied && (
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '4px 10px',
-                borderRadius: 999,
-                background: 'var(--hachi-success-tint)',
-                color: 'var(--hachi-success-fg)',
-                fontSize: 12,
-                fontWeight: 500,
-                flexShrink: 0,
-              }}
-            >
-              <span
-                style={{
-                  width: 7,
-                  height: 7,
-                  borderRadius: '50%',
-                  background: 'var(--hachi-success)',
-                }}
-              />
+            <span className={styles.appliedBadge}>
+              <span className={styles.appliedDot} />
               applied
             </span>
           )}
 
           {/* Derived diff summary */}
-          <span
-            style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: 13,
-              color: 'var(--hachi-muted)',
-              minWidth: 0,
-              overflowWrap: 'anywhere',
-            }}
-          >
+          <span className={styles.summaryText}>
             {hasDiff ? `+${addCount} −${delCount} lines · ${target ?? ''}` : (target ?? '')}
           </span>
 
           {/* Action buttons */}
-          <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
+          <div className={styles.actions}>
             {applied ? (
               <button
+                type="button"
                 onClick={onRevert}
-                className="hachi-auth-revert-btn"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  height: 34,
-                  padding: '0 13px',
-                  borderRadius: 10,
-                  border: '0.5px solid var(--hachi-line)',
-                  color: 'var(--hachi-ink)',
-                  font: '500 13px var(--font-body)',
-                  cursor: 'pointer',
-                  transition: 'background var(--dur-fast) var(--ease)',
-                }}
+                className={['hachi-auth-revert-btn', styles.revertButton].filter(Boolean).join(' ')}
               >
                 <Icon name="refresh" size={13} />
                 Revert
@@ -106,40 +55,17 @@ export function PatchSummary({
             ) : (
               <>
                 <button
-                  className="hachi-cancel-btn"
+                  type="button"
+                  className={['hachi-cancel-btn', styles.rejectButton].filter(Boolean).join(' ')}
                   onClick={onReject}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    height: 34,
-                    padding: '0 13px',
-                    borderRadius: 10,
-                    border: '1px solid var(--hachi-trust)',
-                    color: 'var(--hachi-trust)',
-                    font: '500 13px var(--font-body)',
-                    cursor: 'pointer',
-                    transition: 'background var(--dur-fast) var(--ease)',
-                  }}
                 >
                   <Icon name="x" size={13} />
                   Reject
                 </button>
                 <button
-                  className="hachi-mcp-submit-btn"
+                  type="button"
+                  className={['hachi-mcp-submit-btn', styles.applyButton].filter(Boolean).join(' ')}
                   onClick={onApply}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    height: 34,
-                    padding: '0 13px',
-                    borderRadius: 10,
-                    border: '0.5px solid transparent',
-                    font: '500 13px var(--font-body)',
-                    cursor: 'pointer',
-                    transition: 'background var(--dur-fast) var(--ease)',
-                  }}
                 >
                   <Icon name="check" size={13} />
                   Apply patch
@@ -152,16 +78,7 @@ export function PatchSummary({
 
       {/* Post-apply confirmation line */}
       {applied && (
-        <div
-          style={{
-            marginTop: 11,
-            fontSize: 12.5,
-            color: 'var(--hachi-success-fg)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 7,
-          }}
-        >
+        <div className={styles.appliedNote}>
           <Icon name="check" size={14} />
           Written to ~/.hachi/skills/{target} &middot; skill re-indexed
         </div>

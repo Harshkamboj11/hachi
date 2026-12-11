@@ -1,5 +1,6 @@
 import type { DiffLine } from '../../../lib/data/types';
 import { tokenize } from '../ogSyntax';
+import styles from './CodeLine.module.css';
 
 // ---- diff-line row colors ----
 function diffRowStyle(type: '' | 'add' | 'del', isDiff: boolean) {
@@ -37,53 +38,17 @@ export function CodeLine({ line, index, isDiff }: CodeLineProps) {
   const parts = tokenize(lineText);
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'flex-start',
-        background: bg,
-        minHeight: 22,
-      }}
-    >
+    <div className={styles.line} style={{ background: bg }}>
       {/* Gutter */}
-      <span
-        style={{
-          width: 38,
-          flexShrink: 0,
-          textAlign: 'right',
-          paddingRight: 12,
-          fontFamily: 'var(--font-mono)',
-          fontSize: 12.5,
-          lineHeight: '22px',
-          color: gutColor,
-          userSelect: 'none',
-        }}
-      >
+      <span className={styles.gutter} style={{ color: gutColor }}>
         {gutter}
       </span>
       {/* Color bar */}
-      <span
-        style={{
-          width: 3,
-          flexShrink: 0,
-          alignSelf: 'stretch',
-          background: barColor,
-        }}
-      />
+      <span className={styles.bar} style={{ background: barColor }} />
       {/* Code tokens: overflow-hidden, no wrap */}
-      <span
-        style={{
-          flex: 1,
-          paddingLeft: 12,
-          fontFamily: 'var(--font-mono)',
-          fontSize: 12.5,
-          lineHeight: '22px',
-          color: 'var(--hachi-ink)',
-          whiteSpace: 'pre',
-          overflow: 'hidden',
-        }}
-      >
+      <span className={styles.code}>
         {parts.map((p, pi) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: tokens can repeat, and a line's tokens never reorder
           <span key={pi} style={{ color: p.color }}>
             {p.text}
           </span>
