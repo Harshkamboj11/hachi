@@ -3,6 +3,7 @@ import type { OgNode } from '../../../lib/data/types';
 import { OG_COLOR, OG_KIND_ICON } from '../nodeKinds';
 import { PassRow } from './PassRow';
 import { SavingsBar } from './SavingsBar';
+import styles from './PassCard.module.css';
 
 interface PassCardProps {
   dn: OgNode;
@@ -14,76 +15,23 @@ export function PassCard({ dn }: PassCardProps) {
   const kindIcon = OG_KIND_ICON[dn.kind] ?? 'file';
 
   return (
-    <div
-      style={{
-        background: 'var(--hachi-surface)',
-        border: '0.5px solid var(--hachi-line)',
-        borderRadius: 16,
-        padding: 18,
-      }}
-    >
+    <div className={styles.card}>
       {/* header */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          marginBottom: 16,
-        }}
-      >
-        <span style={{ color: 'var(--hachi-muted)', display: 'inline-flex' }}>
+      <div className={styles.header}>
+        <span className={styles.kindIcon}>
           <Icon name={kindIcon} size={16} />
         </span>
         {/* BB-210: a long name wraps, so the kind pill keeps its place in the card. */}
-        <span
-          style={{
-            fontFamily: 'var(--font-mono)',
-            fontWeight: 500,
-            fontSize: 14,
-            flex: 1,
-            minWidth: 0,
-            overflowWrap: 'anywhere',
-          }}
-        >
-          {dn.name}
-        </span>
-        <span
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            padding: '4px 10px',
-            borderRadius: 999,
-            background: 'var(--hachi-cream)',
-            color: kindColor,
-            fontSize: 12,
-            fontWeight: 500,
-          }}
-        >
-          <span
-            style={{
-              width: 7,
-              height: 7,
-              borderRadius: '50%',
-              background: kindColor,
-              display: 'inline-block',
-            }}
-          />
+        <span className={styles.name}>{dn.name}</span>
+        <span className={styles.kindPill} style={{ color: kindColor }}>
+          <span className={styles.kindDot} style={{ background: kindColor }} />
           {dn.kind}
         </span>
       </div>
 
-      <div
-        style={{
-          fontSize: 13,
-          color: 'var(--hachi-muted)',
-          marginBottom: 12,
-        }}
-      >
-        Three-pass read
-      </div>
+      <div className={styles.title}>Three-pass read</div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+      <div className={styles.passes}>
         {/* pass 1: index */}
         <PassRow
           label="1 · Index"

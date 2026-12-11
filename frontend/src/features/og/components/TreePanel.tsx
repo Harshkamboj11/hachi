@@ -1,6 +1,7 @@
 import { Icon } from '../../../components/icons/Icon';
 import type { OgNode } from '../../../lib/data/types';
 import { OG_KIND_ICON } from '../nodeKinds';
+import styles from './TreePanel.module.css';
 
 interface TreePanelProps {
   nodes: OgNode[];
@@ -13,14 +14,15 @@ export function TreePanel({ nodes, ogSel, setOgSel }: TreePanelProps) {
   const depthOf = (kind: string) => (kind === 'root' ? 0 : kind === 'skill' ? 1 : 2);
 
   return (
-    <div style={{ padding: 12 }}>
+    <div className={styles.tree}>
       {nodes.map((n) => {
         const isSel = ogSel === n.id;
 
         return (
+          // biome-ignore lint/a11y/useSemanticElements: a native button would bring its own font, alignment, and padding to the row
           <div
             key={n.id}
-            className="hachi-og-tree-row"
+            className={['hachi-og-tree-row', styles.row].filter(Boolean).join(' ')}
             role="button"
             tabIndex={0}
             aria-current={isSel ? 'true' : undefined}
@@ -31,35 +33,14 @@ export function TreePanel({ nodes, ogSel, setOgSel }: TreePanelProps) {
                 setOgSel(n.id);
               }
             }}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-              marginLeft: depthOf(n.kind) * 16,
-              padding: '8px 14px',
-              cursor: 'pointer',
-              borderRadius: 8,
-              transition: 'background var(--dur-fast) var(--ease)',
-            }}
+            style={{ marginLeft: depthOf(n.kind) * 16 }}
           >
-            <span style={{ color: 'var(--hachi-muted)', display: 'inline-flex' }}>
+            <span className={styles.kindIcon}>
               <Icon name={OG_KIND_ICON[n.kind] ?? 'file'} size={13} />
             </span>
             {/* BB-210: a long name ends in an ellipsis, so the token count stays in view. */}
-            <span
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 12.5,
-                flex: 1,
-                minWidth: 0,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {n.name}
-            </span>
-            <span style={{ fontSize: 12, color: 'var(--hachi-muted)' }}>{n.full}t</span>
+            <span className={styles.name}>{n.name}</span>
+            <span className={styles.size}>{n.full}t</span>
           </div>
         );
       })}

@@ -15,7 +15,9 @@ export function useStartNode(
   useEffect(() => {
     if (ogNodes.length > 0 && !ogNodes.some((n) => n.id === ogSel)) {
       const conn = new Map(ogNodes.map((n) => [n.id, n.deps?.length ?? 0]));
-      ogNodes.forEach((n) => (n.deps ?? []).forEach((d) => conn.set(d, (conn.get(d) ?? 0) + 1)));
+      for (const n of ogNodes) {
+        for (const d of n.deps ?? []) conn.set(d, (conn.get(d) ?? 0) + 1);
+      }
       const start =
         ogNodes.find((n) => n.kind === 'root') ??
         [...ogNodes].sort((a, b) => (conn.get(b.id) ?? 0) - (conn.get(a.id) ?? 0))[0];

@@ -5,6 +5,7 @@ import { EmptyGraph } from './EmptyGraph';
 import { GraphPanel } from './GraphPanel';
 import { TreePanel } from './TreePanel';
 import { ViewToggle } from './ViewToggle';
+import styles from './GraphCard.module.css';
 
 interface GraphCardProps {
   nodes: OgNode[];
@@ -35,35 +36,13 @@ export function GraphCard({
   const isTree = ogView === 'tree';
 
   return (
-    <div
-      style={{
-        flex: '1 1 440px',
-        minWidth: 0,
-        background: 'var(--hachi-surface)',
-        border: '0.5px solid var(--hachi-line)',
-        borderRadius: 16,
-        overflow: 'hidden',
-      }}
-    >
+    <div className={styles.card}>
       {/* panel header */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          padding: '14px 16px',
-          borderBottom: '0.5px solid var(--hachi-line)',
-        }}
-      >
-        <span
-          style={{
-            color: 'var(--hachi-muted)',
-            display: 'inline-flex',
-          }}
-        >
+      <div className={styles.header}>
+        <span className={styles.headerIcon}>
           <Icon name="network" size={16} />
         </span>
-        <span style={{ fontWeight: 500, fontSize: 14, flex: 1 }}>Object graph</span>
+        <span className={styles.title}>Object graph</span>
         {/* view toggle */}
         <ViewToggle ogView={ogView} setOgView={setOgView} />
       </div>
