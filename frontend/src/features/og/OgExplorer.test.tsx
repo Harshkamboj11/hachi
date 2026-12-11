@@ -151,6 +151,20 @@ describe('OgExplorer screen', () => {
     expect(useStore.getState().ogSel).toBe('b');
   });
 
+  it('prefers the root to a better connected node', () => {
+    show({
+      ogSel: 'missing',
+      ogNodes: [
+        node('hub', 'skill', 1, 1, 10, ['a', 'b', 'c']),
+        node('a', 'leaf', 1, 1, 10),
+        node('b', 'leaf', 1, 1, 10),
+        node('c', 'leaf', 1, 1, 10),
+        node('top', 'root', 1, 1, 10, ['a']),
+      ],
+    });
+    expect(useStore.getState().ogSel).toBe('top');
+  });
+
   it('keeps a selection that is in the graph', () => {
     show({ ogSel: 'git_sync' });
     expect(useStore.getState().ogSel).toBe('git_sync');
@@ -443,6 +457,11 @@ describe('OgExplorer details', () => {
     expect(within(card).getByText('vs full: 2140 tok')).toBeTruthy();
     const bar = within(card).getByText('12', { selector: 'span' }).parentElement;
     expect(bar?.style.width).toBe('1%');
+  });
+
+  it('rounds the saving to the nearest percent', () => {
+    show({ ogSel: 'git_diff' });
+    expect(within(passes()).getByText('−97% tokens')).toBeTruthy();
   });
 
   it('lists what the node depends on and what uses it', () => {
