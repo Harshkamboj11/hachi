@@ -78,7 +78,12 @@ export function usePatchDraft(target: string): PatchDraft {
       setGenerateError(null);
     },
     apply: () => {
-      if (target) void applyAuthoring(target).then(() => setGeneratedDiff(null));
+      if (!target) return;
+      const draft = draftFor.current;
+      // BB-202: once the target has changed, the diff on screen is the new target's.
+      void applyAuthoring(target).then(() => {
+        if (draft === draftFor.current) setGeneratedDiff(null);
+      });
     },
   };
 }

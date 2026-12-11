@@ -476,4 +476,19 @@ describe('Authoring after you switch targets (BB-202)', () => {
     await act(async () => slow.resolve({ source: '', diff: [], fetchError: 'timed out' }));
     expect(screen.queryByText('timed out')).toBeNull();
   });
+
+  it("keeps the new target's patch when an apply for the old one finishes", async () => {
+    const applying = deferred<undefined>();
+    data.applyAuthoring.mockReturnValue(applying.promise);
+    show();
+    typePrompt('raise the budget');
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Apply patch' }));
+    fireEvent.click(screen.getByRole('button', { name: 'brain-core.og' }));
+    typePrompt('add a tool');
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    await screen.findByText('+2 −1 lines · brain-core.og');
+    await act(async () => applying.resolve(undefined));
+    expect(screen.getByText('+2 −1 lines · brain-core.og')).toBeTruthy();
+  });
 });

@@ -17,7 +17,12 @@ vi.mock('../client', () => ({
   ApiError: class ApiError extends Error {},
 }));
 
-import { loadAuthoringSource, saveAuthoringSource } from './authoring';
+import {
+  applyAuthoring,
+  loadAuthoringSource,
+  revertAuthoring,
+  saveAuthoringSource,
+} from './authoring';
 import { useStore } from '../../store/store';
 import type { AuthTarget, DiffLine } from '../types';
 
@@ -79,5 +84,35 @@ describe('loadAuthoringSource (BB-202)', () => {
     slow.resolve({ ok: true });
     expect(await saving).toEqual({ ok: true });
     expect(useStore.getState().authSource).toEqual(B_SOURCE);
+  });
+});
+
+describe('applyAuthoring and revertAuthoring (BB-202)', () => {
+  it('marks the target the patch was applied to, even after you switched', async () => {
+    const slow = deferred<{ ok: boolean; reindexed_ms: number }>();
+    apiSendMock.mockReturnValue(slow.promise);
+    apiGetMock.mockResolvedValue([]);
+    const applying = applyAuthoring('a.og');
+    useStore.setState({ authSel: 'b.og' });
+    slow.resolve({ ok: true, reindexed_ms: 5 });
+    await applying;
+    expect(apiSendMock).toHaveBeenCalledWith('POST', '/authoring/targets/a.og/apply', {});
+    expect(useStore.getState().authAppliedTarget).toBe('a.og');
+  });
+
+  it('leaves another target applied when a revert finishes', async () => {
+    apiSendMock.mockResolvedValue({ ok: true });
+    apiGetMock.mockResolvedValue([]);
+    useStore.setState({ authSel: 'b.og', authAppliedTarget: 'b.og' });
+    await revertAuthoring('a.og');
+    expect(useStore.getState().authAppliedTarget).toBe('b.og');
+  });
+
+  it('clears the applied mark of the target it reverted', async () => {
+    apiSendMock.mockResolvedValue({ ok: true });
+    apiGetMock.mockResolvedValue([]);
+    useStore.setState({ authSel: 'b.og', authAppliedTarget: 'a.og' });
+    await revertAuthoring('a.og');
+    expect(useStore.getState().authAppliedTarget).toBeNull();
   });
 });

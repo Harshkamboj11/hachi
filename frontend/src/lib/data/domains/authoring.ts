@@ -183,7 +183,7 @@ export async function generateAuthoring(name: string, prompt: string): Promise<G
  */
 export async function applyAuthoring(name: string): Promise<void> {
   if (USE_MOCKS) {
-    useStore.getState().applyPatch();
+    useStore.getState().applyPatch(name);
     return;
   }
   try {
@@ -192,7 +192,7 @@ export async function applyAuthoring(name: string): Promise<void> {
       '/authoring/targets/' + encodeURIComponent(name) + '/apply',
       {},
     );
-    useStore.getState().applyPatch(resp?.reindexed_ms);
+    useStore.getState().applyPatch(name, resp?.reindexed_ms);
     // Refresh the targets list to pick up server-side state
     await loadAuthoring();
   } catch (err: unknown) {
@@ -251,7 +251,7 @@ export async function saveAuthoringSource(
  */
 export async function revertAuthoring(name: string): Promise<void> {
   if (USE_MOCKS) {
-    useStore.getState().revertPatch();
+    useStore.getState().revertPatch(name);
     return;
   }
   try {
@@ -260,7 +260,7 @@ export async function revertAuthoring(name: string): Promise<void> {
       '/authoring/targets/' + encodeURIComponent(name) + '/revert',
       {},
     );
-    useStore.getState().revertPatch();
+    useStore.getState().revertPatch(name);
     // Refresh target list
     await loadAuthoring();
   } catch (err: unknown) {
