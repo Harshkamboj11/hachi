@@ -1,5 +1,6 @@
 import { Icon } from '../../../components/icons/Icon';
 import type { OgNode } from '../../../lib/data/types';
+import styles from './NodeChip.module.css';
 
 interface NodeChipProps {
   node: OgNode;
@@ -12,29 +13,16 @@ interface NodeChipProps {
 export function NodeChip({ node, showIndex = false, setOgSel }: NodeChipProps) {
   return (
     <button
-      className="hachi-og-chip"
+      type="button"
+      className={['hachi-og-chip', styles.chip].filter(Boolean).join(' ')}
       onClick={() => setOgSel(node.id)}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 7,
-        height: 30,
-        padding: '0 11px',
-        borderRadius: 8,
-        border: '0.5px solid var(--hachi-line)',
-        fontFamily: 'var(--font-mono)',
-        fontSize: 12,
-        color: 'var(--hachi-ink)',
-        cursor: 'pointer',
-        transition: 'background var(--dur-fast) var(--ease)',
-      }}
     >
       <Icon name="network" size={12} />
       {node.name}
       {showIndex && (
         <>
           {' '}
-          <span style={{ color: 'var(--hachi-muted)' }}>{node.index}t</span>
+          <span className={styles.index}>{node.index}t</span>
         </>
       )}
     </button>

@@ -4,6 +4,7 @@ import type { OgNode } from '../../../lib/data/types';
 import { GRAPH_H, GRAPH_W, computeFocusedLayout, rOf } from '../layout';
 import { GraphLegend } from './GraphLegend';
 import { GraphNode } from './GraphNode';
+import styles from './GraphPanel.module.css';
 
 interface GraphPanelProps {
   nodes: OgNode[];
@@ -76,10 +77,10 @@ export function GraphPanel({ nodes, ogSel, ogHover, setOgSel, setOgHover }: Grap
   }
 
   return (
-    <div style={{ padding: '8px 8px 0' }}>
+    <div className={styles.panel}>
       <svg
         viewBox={`0 0 ${GRAPH_W} ${GRAPH_H}`}
-        style={{ width: '100%', height: 'auto', display: 'block' }}
+        className={styles.graph}
         aria-label="ObjectGraph dependency diagram"
         role="img"
       >
@@ -115,7 +116,8 @@ export function GraphPanel({ nodes, ogSel, ogHover, setOgSel, setOgHover }: Grap
           const d = `M ${x1} ${pa.y} C ${mx} ${pa.y}, ${mx} ${pb.y}, ${x2} ${pb.y}`;
           return (
             <path
-              key={'e' + i}
+              // biome-ignore lint/suspicious/noArrayIndexKey: a node can list a dependency twice, so a pair of ids can repeat; an edge's place in the list identifies it
+              key={`e${i}`}
               d={d}
               fill="none"
               stroke={act ? 'var(--hachi-trust)' : 'var(--hachi-line)'}
@@ -124,7 +126,7 @@ export function GraphPanel({ nodes, ogSel, ogHover, setOgSel, setOgHover }: Grap
               strokeLinecap="round"
               strokeDasharray={act ? '5 4' : '0'}
               markerEnd={act ? 'url(#ogarrowOn)' : 'url(#ogarrow)'}
-              style={act ? { animation: 'ogflow .7s linear infinite' } : undefined}
+              className={act ? styles.flowing : undefined}
             />
           );
         })}

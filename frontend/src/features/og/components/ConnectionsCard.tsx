@@ -1,6 +1,7 @@
 import { Icon } from '../../../components/icons/Icon';
 import type { OgNode } from '../../../lib/data/types';
 import { NodeChip } from './NodeChip';
+import styles from './ConnectionsCard.module.css';
 
 interface ConnectionsCardProps {
   dn: OgNode;
@@ -17,62 +18,30 @@ export function ConnectionsCard({ dn, nodes, setOgSel }: ConnectionsCardProps) {
   const usedBy = nodes.filter((n) => (n.deps ?? []).includes(dn.id));
 
   return (
-    <div
-      style={{
-        background: 'var(--hachi-surface)',
-        border: '0.5px solid var(--hachi-line)',
-        borderRadius: 16,
-        padding: 18,
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          marginBottom: 14,
-        }}
-      >
-        <span style={{ color: 'var(--hachi-muted)', display: 'inline-flex' }}>
+    <div className={styles.card}>
+      <div className={styles.header}>
+        <span className={styles.headerIcon}>
           <Icon name="network" size={16} />
         </span>
-        <span style={{ fontWeight: 500, fontSize: 14 }}>Connections</span>
+        <span className={styles.title}>Connections</span>
       </div>
 
-      <div
-        style={{
-          fontSize: 12,
-          color: 'var(--hachi-muted)',
-          marginBottom: 9,
-        }}
-      >
-        Depends on
-      </div>
+      <div className={styles.dependsLabel}>Depends on</div>
 
       {deps.length > 0 ? (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        <div className={styles.chips}>
           {deps.map((d) => (
             <NodeChip key={d.id} node={d} showIndex setOgSel={setOgSel} />
           ))}
         </div>
       ) : (
-        <div style={{ fontSize: 13, color: 'var(--hachi-muted)' }}>
-          Leaf node with no dependencies. Cheapest to load.
-        </div>
+        <div className={styles.leafNote}>Leaf node with no dependencies. Cheapest to load.</div>
       )}
 
       {usedBy.length > 0 && (
         <>
-          <div
-            style={{
-              fontSize: 12,
-              color: 'var(--hachi-muted)',
-              margin: '14px 0 9px',
-            }}
-          >
-            Used by
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <div className={styles.usedByLabel}>Used by</div>
+          <div className={styles.chips}>
             {usedBy.map((u) => (
               <NodeChip key={u.id} node={u} setOgSel={setOgSel} />
             ))}

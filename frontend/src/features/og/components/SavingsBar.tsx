@@ -1,5 +1,6 @@
 import type { OgNode } from '../../../lib/data/types';
 import { EMPTY_VALUE } from '../../../lib/ui/format';
+import styles from './SavingsBar.module.css';
 
 interface SavingsBarProps {
   dn: OgNode;
@@ -15,21 +16,13 @@ export function SavingsBar({ dn }: SavingsBarProps) {
   const barWidth = hasFull ? Math.min(100, Math.round((dn.index / dn.full) * 100)) : 0;
 
   return (
-    <div style={{ marginTop: 18 }}>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          fontSize: 12,
-          marginBottom: 7,
-        }}
-      >
-        <span style={{ color: 'var(--hachi-muted)' }}>Index-pass vs the whole node</span>
+    <div className={styles.savings}>
+      <div className={styles.header}>
+        <span className={styles.caption}>Index-pass vs the whole node</span>
         <span
-          style={{
-            fontFamily: 'var(--font-mono)',
-            color: saves ? 'var(--hachi-success)' : 'var(--hachi-muted)',
-          }}
+          className={[styles.figure, saves ? styles.saves : styles.noSaving]
+            .filter(Boolean)
+            .join(' ')}
         >
           {hasFull ? (
             <>
@@ -41,56 +34,13 @@ export function SavingsBar({ dn }: SavingsBarProps) {
           )}
         </span>
       </div>
-      <div
-        style={{
-          position: 'relative',
-          height: 30,
-          borderRadius: 6,
-          background: 'var(--hachi-line)',
-          overflow: 'hidden',
-        }}
-      >
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            paddingRight: 10,
-          }}
-        >
-          <span
-            style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: 11,
-              color: 'var(--hachi-muted)',
-            }}
-          >
-            vs full: {dn.full} tok
-          </span>
+      <div className={styles.track}>
+        <div className={styles.fullLabel}>
+          <span className={styles.fullText}>vs full: {dn.full} tok</span>
         </div>
         {hasFull && (
-          <div
-            style={{
-              width: `${barWidth}%`,
-              height: '100%',
-              background: 'var(--hachi-brand)',
-              display: 'grid',
-              placeItems: 'center',
-              minWidth: 52,
-            }}
-          >
-            <span
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: 11,
-                color: 'var(--hachi-canvas)',
-                fontWeight: 500,
-              }}
-            >
-              {dn.index}
-            </span>
+          <div className={styles.fill} style={{ width: `${barWidth}%` }}>
+            <span className={styles.fillText}>{dn.index}</span>
           </div>
         )}
       </div>

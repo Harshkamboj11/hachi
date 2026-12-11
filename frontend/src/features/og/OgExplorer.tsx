@@ -12,6 +12,7 @@ import { DetailPanel } from './components/DetailPanel';
 import { GraphCard } from './components/GraphCard';
 import { GraphStats } from './components/GraphStats';
 import { useStartNode } from './useStartNode';
+import styles from './OgExplorer.module.css';
 
 const OG_WHY =
   'LLM context is expensive. Loading 30-token index passes for 50 skill nodes costs ~1 500 tokens; loading full files would cost ~50 000+. The agent reads deeper (dense → full) only when it confirms a node is relevant.';
@@ -41,56 +42,16 @@ export function OgExplorer() {
   const dn = ogNodes.find((n) => n.id === ogSel) ?? ogNodes[0];
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-      }}
-    >
+    <div className={styles.root}>
       {/* header */}
-      <div
-        className="hachi-og-header"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 16,
-          padding: '0 32px',
-          height: 68,
-          flexShrink: 0,
-          borderBottom: '0.5px solid var(--hachi-line)',
-        }}
-      >
-        <h1
-          style={{
-            margin: 0,
-            fontFamily: 'var(--font-display)',
-            fontWeight: 500,
-            fontSize: 22,
-            lineHeight: '26px',
-          }}
-        >
-          OG explorer
-        </h1>
-        <span style={{ fontSize: 13, color: 'var(--hachi-muted)' }}>
-          how Hachi reads only what a task needs
-        </span>
+      <div className={styles.header}>
+        <h1 className={styles.title}>OG explorer</h1>
+        <span className={styles.subtitle}>how Hachi reads only what a task needs</span>
       </div>
 
       {/* scrollable body */}
-      <div
-        className="hachi-scroll hachi-og-body"
-        style={{ flex: 1, overflow: 'auto', padding: '24px 32px 64px' }}
-      >
-        <div
-          style={{
-            maxWidth: 1080,
-            margin: '0 auto',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 18,
-          }}
-        >
+      <div className={['hachi-scroll', styles.body].filter(Boolean).join(' ')}>
+        <div className={styles.column}>
           {/* .og explainer banner */}
           <OgExplainer
             headline=".og three-pass reading"
@@ -99,14 +60,7 @@ export function OgExplorer() {
           />
 
           {/* description */}
-          <div
-            style={{
-              fontSize: 14,
-              color: 'var(--hachi-muted)',
-              lineHeight: '22px',
-              maxWidth: 760,
-            }}
-          >
+          <div className={styles.lead}>
             The .og library is an object graph, read in three passes (index, then dense, then full),
             so Hachi loads only what a task needs instead of whole files.
           </div>
@@ -115,15 +69,7 @@ export function OgExplorer() {
           <GraphStats nodes={ogNodes} loaded={loaded} />
 
           {/* main two-column area */}
-          <div
-            className="hachi-og-panels"
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: 16,
-              alignItems: 'start',
-            }}
-          >
+          <div className={styles.panels}>
             {/* left: graph / tree panel */}
             <GraphCard
               nodes={ogNodes}
@@ -139,15 +85,7 @@ export function OgExplorer() {
 
             {/* right: detail panels */}
             {dn && (
-              <div
-                style={{
-                  flex: '1 1 320px',
-                  minWidth: 0,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 16,
-                }}
-              >
+              <div className={styles.details}>
                 <DetailPanel dn={dn} nodes={ogNodes} setOgSel={setOgSel} />
               </div>
             )}

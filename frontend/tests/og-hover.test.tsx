@@ -117,6 +117,7 @@ describe('OG explorer: inline styles must not shadow hover and focus rules (BB-2
   }
 
   it('the graph and the detail cards, with chips both ways', () => {
+    expect(Object.keys(MODULES).length).toBeGreaterThanOrEqual(14);
     const { container } = show();
     expect(screen.getByRole('button', { name: 'web_search.og 22t' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'brain.og' })).toBeTruthy();

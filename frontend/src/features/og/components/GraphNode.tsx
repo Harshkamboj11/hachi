@@ -2,6 +2,7 @@ import type React from 'react';
 import { Icon } from '../../../components/icons/Icon';
 import type { OgNode } from '../../../lib/data/types';
 import { OG_COLOR, OG_KIND_ICON } from '../nodeKinds';
+import styles from './GraphNode.module.css';
 
 interface GraphNodeProps {
   node: OgNode;
@@ -30,13 +31,14 @@ export function GraphNode({
   const nameY = p.y + r + 13;
 
   return (
+    // biome-ignore lint/a11y/useSemanticElements: an SVG node can't be a native button; the <g> takes its role and keys
     <g
       data-id={n.id}
       tabIndex={0}
       role="button"
       aria-label={`${n.name} (${n.kind}): index ${n.index} tokens, full ${n.full} tokens${sel ? ', selected' : ''}`}
       aria-pressed={sel}
-      style={{ cursor: 'pointer', outline: 'none' }}
+      className={styles.node}
       onClick={() => setOgSel(n.id)}
       onMouseEnter={() => setOgHover(n.id)}
       onMouseLeave={() => setOgHover(null)}
@@ -53,8 +55,7 @@ export function GraphNode({
         stroke="var(--hachi-brand)"
         strokeWidth={2}
         opacity={0}
-        className="og-focus-ring"
-        style={{ pointerEvents: 'none' }}
+        className={['og-focus-ring', styles.focusRing].filter(Boolean).join(' ')}
       />
       {/* selection glow ring */}
       <circle cx={p.x} cy={p.y} r={r + 6} fill={color} opacity={sel ? 0.18 : 0} />
@@ -70,6 +71,7 @@ export function GraphNode({
         style={sel ? { filter: `drop-shadow(0 0 7px ${color})` } : undefined}
       />
       {/* index token count */}
+      {/* biome-ignore lint/a11y/noAriaHiddenOnFocusable: SVG text isn't focusable; the node's aria-label already says this */}
       <text
         x={p.x}
         y={p.y + 4}
@@ -78,16 +80,17 @@ export function GraphNode({
         fontWeight={500}
         fill={color}
         opacity={lit ? 1 : 0.4}
-        style={{ fontFamily: 'var(--font-mono)', pointerEvents: 'none' }}
+        className={styles.tokens}
         aria-hidden="true"
       >
         {n.index}
       </text>
       {/* WCAG 1.4.1: node kind is currently color-only (amber/slate/navy);
           this small badge repeats it as a shape so it doesn't rely on hue alone. */}
+      {/* biome-ignore lint/a11y/noAriaHiddenOnFocusable: this <g> has no tabindex, so it isn't focusable; the node's aria-label names the kind */}
       <g
         transform={`translate(${p.x + r * 0.5}, ${p.y - r * 0.5 - 6})`}
-        style={{ pointerEvents: 'none' }}
+        className={styles.kindBadge}
         opacity={lit ? 1 : 0.4}
         aria-hidden="true"
       >
@@ -97,6 +100,7 @@ export function GraphNode({
         </g>
       </g>
       {/* label below node */}
+      {/* biome-ignore lint/a11y/noAriaHiddenOnFocusable: SVG text isn't focusable; the node's aria-label already says this */}
       <text
         x={p.x}
         y={nameY}
@@ -104,7 +108,7 @@ export function GraphNode({
         fontSize={13}
         fill="var(--hachi-ink)"
         opacity={lit ? 1 : 0.4}
-        style={{ fontFamily: 'var(--font-body)', pointerEvents: 'none' }}
+        className={styles.label}
         aria-hidden="true"
       >
         {n.name.replace('.og', '')}
