@@ -34,12 +34,15 @@ export function PassCard({ dn }: PassCardProps) {
         <span style={{ color: 'var(--hachi-muted)', display: 'inline-flex' }}>
           <Icon name={kindIcon} size={16} />
         </span>
+        {/* BB-210: a long name wraps, so the kind pill keeps its place in the card. */}
         <span
           style={{
             fontFamily: 'var(--font-mono)',
             fontWeight: 500,
             fontSize: 14,
             flex: 1,
+            minWidth: 0,
+            overflowWrap: 'anywhere',
           }}
         >
           {dn.name}
