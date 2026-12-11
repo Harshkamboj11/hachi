@@ -32,34 +32,6 @@ import pytest
 # ---------------------------------------------------------------------------
 
 
-def _isolate_hachi_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Point this test's Hachi folders at tmp_path so memory files are not shared.
-
-    The suite's hermetic HOME is one tree for the whole process. Under parallel
-    load, many in-process gateways then share one memory index. BB-189.
-    """
-    home = tmp_path / "home"
-    home.mkdir()
-    monkeypatch.setenv("HOME", str(home))
-    monkeypatch.setenv("USERPROFILE", str(home))
-    for var, sub in (
-        ("XDG_CONFIG_HOME", ".config"),
-        ("XDG_DATA_HOME", ".local/share"),
-        ("XDG_CACHE_HOME", ".cache"),
-        ("XDG_STATE_HOME", ".local/state"),
-    ):
-        target = home / sub
-        target.mkdir(parents=True, exist_ok=True)
-        monkeypatch.setenv(var, str(target))
-    if os.name == "nt":
-        roaming = home / "AppData" / "Roaming"
-        local = home / "AppData" / "Local"
-        roaming.mkdir(parents=True)
-        local.mkdir(parents=True)
-        monkeypatch.setenv("WIN_PD_OVERRIDE_APPDATA", str(roaming))
-        monkeypatch.setenv("WIN_PD_OVERRIDE_LOCAL_APPDATA", str(local))
-
-
 def _start_server() -> tuple[Any, str, Any]:
     """Start the gateway with runtime attached. Returns (server, base_url, runtime)."""
     from hachi.cli.gateway_server import _resolve_gateway_auth_token, _start_gateway_server
@@ -99,8 +71,7 @@ def _core_memory_group(client: Any) -> Any:
     groups = list(client.get_memory().groups)
     core = next((g for g in groups if g.id == "core_memory"), None)
     assert core is not None, (
-        "session booted but GET /memory has no core_memory group: "
-        f"{[g.id for g in groups]!r}"
+        f"session booted but GET /memory has no core_memory group: {[g.id for g in groups]!r}"
     )
     return core
 
@@ -109,11 +80,11 @@ class TestMemoryCRUD:
     """Live round-trip: add a fact, confirm it appears, delete it, confirm it's gone."""
 
     @pytest.fixture(autouse=True)
-    def _own_hachi_home(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        _isolate_hachi_home(tmp_path, monkeypatch)
+    def _own_hachi_home(self, isolated_hachi_home: Path) -> Path:
+        return isolated_hachi_home
 
     def test_add_and_delete_core_memory_fact(self) -> None:
-        """BB-189: POST /memory/facts → fact appears in GET /memory → DELETE removes it."""
+        """BB-202: POST /memory/facts → fact appears in GET /memory → DELETE removes it."""
         server, base_url, runtime = _start_server()
         try:
             client = _make_client(base_url)

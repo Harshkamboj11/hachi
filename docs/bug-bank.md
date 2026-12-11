@@ -2239,14 +2239,6 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: when a sort can tie, end its key with a stable unique field; never let set or dict-from-set order reach output.
 - Locked by: `tests/unit/og_engine/test_search_order.py`, which checks the tie order and runs the search under four hash seeds in separate processes.
 
-### BB-189: Memory fact round-trip passed, failed, or skipped on the same code
-
-- Symptom: `tests/test_cockpit_gaps.py::TestMemoryCRUD::test_add_and_delete_core_memory_fact` could pass, fail, or skip in a full parallel run, and pass when run alone.
-- Root cause: the test started an in-process gateway against the suite's shared Hachi home.
-  Under load the memory store was not ready, and the test skipped instead of using its own files.
-- Avoid: give a live memory round-trip its own Hachi home.
-  Assert GET /memory has `core_memory` after the session boots, and fail if the fact is missing; never skip that path.
-- Locked by: `tests/test_cockpit_gaps.py::TestMemoryCRUD::test_add_and_delete_core_memory_fact`.
 ### BB-188: Connecting Google blocked every destructive Google action
 
 - Symptom: with the Google capability enabled and configured, as connecting Google in setup or settings leaves it, every destructive Google tool (sending mail, deleting events, tasks, and contacts, trashing and sharing files) refused with "No approver connected for this session; destructive action blocked."
@@ -2374,6 +2366,16 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: never set inline a property that a `:hover`, `:focus`, or `:active` rule of the element's class changes; give the class the resting value instead.
 - Locked by: `frontend/tests/home-hover.test.tsx`, which renders Home with data and in its first-run state and fails on any element whose inline style shadows one of its classes' state rules (with a negative control and an anti-vacuity count).
   The Work screen's run list uses `.hachi-runcard-home` with the same inline border, so its hover is still dead until that screen moves to CSS Modules.
+
+### BB-202: Memory fact round-trip passed, failed, or skipped on the same code
+
+- Symptom: `tests/test_cockpit_gaps.py::TestMemoryCRUD::test_add_and_delete_core_memory_fact` could pass, fail, or skip in a full parallel run, and pass when run alone.
+- Root cause: under load ChromaDB could not create another collection in the same process, so the test skipped.
+  The skip path left when ChromaDB was removed in 05967fb.
+  Tests in one worker still shared one Hachi home, so a fact one test added was still there for the next.
+- Avoid: give a live memory round-trip its own Hachi home.
+  Assert GET /memory has `core_memory` after the session boots, and fail if the fact is missing; never skip that path.
+- Locked by: `tests/test_cockpit_gaps.py::TestMemoryCRUD::test_add_and_delete_core_memory_fact`.
 
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
