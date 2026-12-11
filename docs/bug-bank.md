@@ -2393,6 +2393,18 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: when a wrapper turns errors into a toast, return whether the call worked, so callers don't treat a failure as done.
 - Locked by: `frontend/src/features/authoring/Authoring.test.tsx` (the apply failure test) and `frontend/src/lib/data/domains/authoring.test.ts` (the `applyAuthoring` result tests).
 
+### BB-204: The authoring screen ran off the right edge of a phone
+
+- Symptom: on a phone, the Authoring screen's targets list, code viewer, and generate panel were wider than the screen.
+  The Diff and Source toggle, Edit, Generate, Reject, and Apply sat past the right edge, out of reach.
+  Any `.og` file with a line longer than about 40 characters did it, and so did a long target name.
+- Root cause: at phone width, `responsive.css` stacks the grid with `grid-template-columns: 1fr`.
+  A bare `1fr` track is `minmax(auto, 1fr)`, so the column can't shrink below its widest unbreakable content, and the code lines (`white-space: pre`) and target names (`nowrap`) are unbreakable.
+  The desktop grid avoids this with `minmax(0, 1fr)`, and the phone rule dropped the zero minimum.
+- Fix: the phone rule uses `minmax(0, 1fr)`, so the column fits the screen and long lines and names are clipped inside it, as they are on a desktop.
+- Avoid: a grid track that holds code, `nowrap` text, or other unbreakable content needs a zero minimum, `minmax(0, 1fr)`, not a bare `1fr`.
+- Locked by: `frontend/tests/authoring-phone.test.ts`, which reads the phone rule and fails when its flexible track has no zero minimum.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
