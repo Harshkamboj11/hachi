@@ -46,11 +46,16 @@ export function TreePanel({ nodes, ogSel, setOgSel }: TreePanelProps) {
             <span style={{ color: 'var(--hachi-muted)', display: 'inline-flex' }}>
               <Icon name={OG_KIND_ICON[n.kind] ?? 'file'} size={13} />
             </span>
+            {/* BB-210: a long name ends in an ellipsis, so the token count stays in view. */}
             <span
               style={{
                 fontFamily: 'var(--font-mono)',
                 fontSize: 12.5,
                 flex: 1,
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
               }}
             >
               {n.name}

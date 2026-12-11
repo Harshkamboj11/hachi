@@ -2459,6 +2459,17 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: a screen whose data arrives from a loader shows a loading state until the loader's `loaded` flag is set, never its empty state.
 - Locked by: `frontend/src/features/og/OgExplorer.test.tsx` (the BB-209 tests), `frontend/src/lib/data/domains/og.test.ts`, and the og case in `frontend/src/lib/data/domains/loadedInMockMode.test.ts`.
 
+### BB-210: Long node names pushed the OG explorer's pill and count out of view
+
+- Symptom: in the OG explorer, selecting a node with a long name, such as `summarize_quarterly_customer_feedback_threads`, pushed its kind pill out of the detail card, which clipped it, even on a desktop.
+  In the tree view on a phone, the same name ran over the row's token count, which the card's edge cut off.
+- Root cause: both names are flex items with `flex: 1`, and a flex item can't shrink below its longest unbreakable word unless it has `min-width: 0` (the BB-204 pattern).
+- Fix: the detail card's name can shrink and wraps anywhere, so the whole name stays readable beside the pill.
+  The tree row's name can shrink and ends with an ellipsis, so the row stays one line and the count stays in view; the full name is in the detail card.
+  Names that fit render as before.
+- Avoid: a flex item that holds a name or other unbreakable text, next to something that must stay visible, needs `min-width: 0` and a wrap or an ellipsis.
+- Locked by: `frontend/tests/og-names.test.tsx`, which reads the rules each name gets from its inline style or its CSS Module, through the helpers in `frontend/tests/module-css.ts` that it now shares with `frontend/tests/authoring-phone.test.tsx`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
