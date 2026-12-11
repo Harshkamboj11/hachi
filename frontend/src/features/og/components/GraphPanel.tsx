@@ -43,6 +43,18 @@ export function GraphPanel({ nodes, ogSel, ogHover, setOgSel, setOgHover }: Grap
     );
   };
 
+  // move focus to a node's <g> via the SVG foreignObject workaround
+  function focusNode(from: Element, nodeId: string) {
+    const svgEl = from.closest('svg');
+    if (!svgEl) return;
+    const gEls = svgEl.querySelectorAll<SVGGElement>('g[tabindex="0"]');
+    Array.from(gEls)
+      .find((g) => g.getAttribute('data-id') === nodeId)
+      ?.focus();
+  }
+
+  // BB-208: arrow keys move focus, which lights the node as a hover does, and Enter or
+  // Space selects. Selecting re-centers the graph, which would reorder the list under you.
   function handleNodeKeyDown(e: React.KeyboardEvent, nodeId: string) {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
@@ -54,29 +66,12 @@ export function GraphPanel({ nodes, ogSel, ogHover, setOgSel, setOgHover }: Grap
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
       e.preventDefault();
       const next = orderedIds[idx + 1];
-      if (next) {
-        setOgSel(next);
-        // move focus to the next node's <g> via the SVG foreignObject workaround
-        const svgEl = (e.currentTarget as SVGElement).closest('svg');
-        if (svgEl) {
-          const gEls = svgEl.querySelectorAll<SVGGElement>('g[tabindex="0"]');
-          const nextEl = Array.from(gEls).find((g) => g.getAttribute('data-id') === next);
-          nextEl?.focus();
-        }
-      }
+      if (next) focusNode(e.currentTarget, next);
     }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
       e.preventDefault();
       const prev = orderedIds[idx - 1];
-      if (prev) {
-        setOgSel(prev);
-        const svgEl = (e.currentTarget as SVGElement).closest('svg');
-        if (svgEl) {
-          const gEls = svgEl.querySelectorAll<SVGGElement>('g[tabindex="0"]');
-          const prevEl = Array.from(gEls).find((g) => g.getAttribute('data-id') === prev);
-          prevEl?.focus();
-        }
-      }
+      if (prev) focusNode(e.currentTarget, prev);
     }
   }
 

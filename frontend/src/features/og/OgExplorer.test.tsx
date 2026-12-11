@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useStore } from '../../lib/store/store';
 import type { OgNode } from '../../lib/data/types';
 import { EMPTY_VALUE } from '../../lib/ui/format';
@@ -323,36 +323,63 @@ describe('OgExplorer graph', () => {
     expect(useStore.getState().ogSel).toBe('git_diff');
   });
 
-  it('selects the next or previous node, left to right then top to bottom, on an arrow key', () => {
+  // BB-208: arrow keys used to select, which re-centers the graph and reorders
+  // the nodes under you; now they move focus, and Enter or Space selects.
+  it('moves focus to the next or previous node, left to right then top to bottom, on an arrow key (BB-208)', () => {
     show();
+    const focused = () => document.activeElement?.getAttribute('data-id');
+    graphNode('code_review').focus();
     fireEvent.keyDown(graphNode('code_review'), { key: 'ArrowRight' });
-    expect(useStore.getState().ogSel).toBe('git_sync');
-
-    act(() => useStore.setState({ ogSel: 'brain' }));
+    expect(focused()).toBe('git_sync');
+    fireEvent.keyDown(graphNode('git_sync'), { key: 'ArrowLeft' });
+    expect(focused()).toBe('code_review');
     fireEvent.keyDown(graphNode('code_review'), { key: 'ArrowDown' });
-    expect(useStore.getState().ogSel).toBe('git_sync');
-
-    act(() => useStore.setState({ ogSel: 'brain' }));
-    fireEvent.keyDown(graphNode('code_review'), { key: 'ArrowLeft' });
-    expect(useStore.getState().ogSel).toBe('deep_research');
-
-    act(() => useStore.setState({ ogSel: 'brain' }));
+    expect(focused()).toBe('git_sync');
+    fireEvent.keyDown(graphNode('git_sync'), { key: 'ArrowUp' });
+    expect(focused()).toBe('code_review');
     fireEvent.keyDown(graphNode('code_review'), { key: 'ArrowUp' });
-    expect(useStore.getState().ogSel).toBe('deep_research');
+    expect(focused()).toBe('deep_research');
   });
 
-  it('moves focus to the node an arrow key selects', () => {
+  it('keeps the selection and the graph in place while arrow keys move focus (BB-208)', () => {
     show();
     graphNode('brain').focus();
-    fireEvent.keyDown(graphNode('brain'), { key: 'ArrowRight' });
-    expect(document.activeElement?.getAttribute('data-id')).toBe('deep_research');
+    fireEvent.keyDown(graphNode('brain'), { key: 'ArrowDown' });
+    fireEvent.keyDown(graphNode('deep_research'), { key: 'ArrowDown' });
+    expect(document.activeElement?.getAttribute('data-id')).toBe('code_review');
+    expect(useStore.getState().ogSel).toBe('brain');
+    expect(nodeCircle('brain').getAttribute('cx')).toBe('150');
+    expect(shownIds()).toHaveLength(7);
+  });
+
+  it('lights the node an arrow key reaches, as a hover does (BB-208)', () => {
+    show();
+    graphNode('brain').focus();
+    fireEvent.keyDown(graphNode('brain'), { key: 'ArrowDown' });
+    fireEvent.keyDown(graphNode('deep_research'), { key: 'ArrowDown' });
+    fireEvent.keyDown(graphNode('code_review'), { key: 'ArrowDown' });
+    expect(nodeCircle('git_sync').getAttribute('opacity')).toBe('1');
+    expect(nodeCircle('git_diff').getAttribute('opacity')).toBe('1');
+    expect(nodeCircle('deep_research').getAttribute('opacity')).toBe('0.35');
+  });
+
+  it('selects the node an arrow key reaches on Enter (BB-208)', () => {
+    show();
+    graphNode('brain').focus();
+    fireEvent.keyDown(graphNode('brain'), { key: 'ArrowDown' });
+    fireEvent.keyDown(graphNode('deep_research'), { key: 'ArrowDown' });
+    fireEvent.keyDown(graphNode('code_review'), { key: 'Enter' });
+    expect(useStore.getState().ogSel).toBe('code_review');
   });
 
   it('does nothing on an arrow key past either end', () => {
     show();
+    graphNode('brain').focus();
     fireEvent.keyDown(graphNode('brain'), { key: 'ArrowLeft' });
-    expect(useStore.getState().ogSel).toBe('brain');
+    expect(document.activeElement?.getAttribute('data-id')).toBe('brain');
+    graphNode('git_diff').focus();
     fireEvent.keyDown(graphNode('git_diff'), { key: 'ArrowRight' });
+    expect(document.activeElement?.getAttribute('data-id')).toBe('git_diff');
     expect(useStore.getState().ogSel).toBe('brain');
   });
 
