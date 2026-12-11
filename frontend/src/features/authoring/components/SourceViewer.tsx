@@ -47,12 +47,17 @@ export function SourceViewer({
         <span style={{ color: 'var(--hachi-muted)', display: 'inline-flex' }}>
           <Icon name="file-code" size={15} />
         </span>
+        {/* Shrinks with an ellipsis, so a long name can't push the buttons out (BB-204). */}
         <span
           style={{
             fontFamily: 'var(--font-mono)',
             fontWeight: 500,
             fontSize: 13,
             flex: 1,
+            minWidth: 0,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
           }}
         >
           {target}

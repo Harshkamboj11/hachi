@@ -29,6 +29,8 @@ export function PatchSummary({
         <div
           style={{
             display: 'flex',
+            // Without room for both, the actions take their own line (BB-204).
+            flexWrap: 'wrap',
             alignItems: 'center',
             gap: 12,
             padding: '12px 14px',
@@ -71,6 +73,8 @@ export function PatchSummary({
               fontFamily: 'var(--font-mono)',
               fontSize: 13,
               color: 'var(--hachi-muted)',
+              minWidth: 0,
+              overflowWrap: 'anywhere',
             }}
           >
             {hasDiff ? `+${addCount} −${delCount} lines · ${target ?? ''}` : (target ?? '')}
