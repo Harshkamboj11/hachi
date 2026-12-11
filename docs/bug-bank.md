@@ -667,7 +667,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   - Implemented (`handle_slash_command` in `src/hachi/gateway/slash_commands.py`): `/memory <query>` now calls the same `control_plane.memory_recall()` backing `GET /memory/recall` and renders the hits as text; `/remember <fact>` now calls the same `control_plane.add_memory_fact(group="user_profile", ...)` backing `POST /memory/facts`.
     Both return a usage hint when called with no argument instead of silently no-op'ing.
     `_SLASH_HELP_TEXT` updated to list them.
-  - Deleted from `README.md`'s slash-command line and (where present) the frontend composer's `SLASH_ITEMS` (`frontend/src/features/conversation/components/ConversationComposer.tsx`): `/clear`, `/compact`, `/new`, `/plan`, `/deep-research`, `/settings`, `/setup`, `/quit`.
+  - Deleted from `README.md`'s slash-command line and (where present) the frontend composer's `SLASH_ITEMS` (`frontend/src/features/conversation/components/composer/useSlashMenu.ts`): `/clear`, `/compact`, `/new`, `/plan`, `/deep-research`, `/settings`, `/setup`, `/quit`.
     They have no backing endpoint reachable from a text-reply-only slash handler, and building the client-side plumbing for each is non-trivial new work, not a wire-in.
     Also deleted the frontend-only fakes `/routine`, `/dry-run`, `/budget`, `/delegate` (zero backing anywhere).
   - Deliberately not implemented (flagged, not silently dropped): `/forget <query>`.
@@ -2348,10 +2348,10 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 ### BB-200: Enter couldn't send a slash command with an argument
 
 - Symptom: in the conversation composer, Enter on `/remember my dog is called Hachi` rewrote the draft to `/remember ` and dropped the argument, Enter on a completed `/memory ` picked the command again instead of sending, and after Escape hid the menu Enter did nothing; only the send button worked.
-- Root cause: `ConversationComposer` (`frontend/src/features/conversation/components/ConversationComposer.tsx`) kept the slash menu open while the first word still matched a command, even after a space, and its key handler checked the store's `slashOpen` (the draft starts with `/`) instead of whether the menu was showing, so Enter always went to the menu.
+- Root cause: the conversation composer (its slash menu is now `frontend/src/features/conversation/components/composer/useSlashMenu.ts`) kept the slash menu open while the first word still matched a command, even after a space, and its key handler checked the store's `slashOpen` (the draft starts with `/`) instead of whether the menu was showing, so Enter always went to the menu.
 - Fix: the menu closes once a space follows the command, and the key handler acts on the menu only while it is visible.
 - Avoid: route keys to a popup only while the popup is on screen, not on the condition that first opened it.
-- Locked by: `frontend/src/features/conversation/components/ConversationComposer.test.tsx` (the four BB-200 tests).
+- Locked by: `frontend/src/features/conversation/components/composer/ConversationComposer.test.tsx` (the four BB-200 tests).
 
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.

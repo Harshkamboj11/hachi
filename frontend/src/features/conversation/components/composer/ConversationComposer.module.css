@@ -11,46 +11,11 @@
   position: relative;
 }
 
-.slashMenu {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 0;
-  right: 0;
-  background: var(--hachi-surface);
-  border: 0.5px solid var(--hachi-line);
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: 0 8px 24px rgba(28, 26, 32, 0.08);
-  z-index: 10;
-}
-
 .attachmentRow {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   padding: 0 2px 10px;
-}
-
-.voiceMenu {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  right: 0;
-  width: 308px;
-  background: var(--hachi-surface);
-  border: 0.5px solid var(--hachi-line);
-  border-radius: 14px;
-  overflow: hidden;
-  box-shadow: 0 8px 28px rgba(28, 26, 32, 0.12);
-  z-index: 11;
-  /* biome-ignore lint/correctness/noUnknownFunction: global() is the CSS Modules syntax for a keyframe defined in global.css */
-  animation: global(hachiPop) 0.14s ease;
-}
-
-.voiceMenuTitle {
-  padding: 11px 14px 9px;
-  font-size: 12px;
-  color: var(--hachi-muted);
-  border-bottom: 0.5px solid var(--hachi-line);
 }
 
 .fileInput {
@@ -166,59 +131,6 @@
   border: 0.5px solid transparent;
   display: grid;
   place-items: center;
-}
-
-.pushRow {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  background: var(--hachi-surface);
-  border: 0.5px solid var(--hachi-line);
-  border-radius: 14px;
-  padding: 8px;
-}
-
-.pushAttachButton {
-  flex-shrink: 0;
-  width: 42px;
-  height: 42px;
-  border-radius: 10px;
-  border: none;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-}
-
-.pushButton {
-  flex: 1;
-  height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 11px;
-  cursor: pointer;
-  font: inherit;
-  user-select: none;
-}
-
-.pushButtonRecording {
-  background: var(--hachi-brand);
-  color: var(--hachi-canvas);
-}
-
-.pushButtonIdle {
-  background: var(--hachi-cream);
-  color: var(--hachi-ink);
-}
-
-.releaseLabel {
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.holdLabel {
-  font-size: 14px;
-  font-weight: 500;
 }
 
 .hint {

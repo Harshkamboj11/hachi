@@ -29,7 +29,7 @@ import { getVoiceConfig } from '../../lib/data/domains/voice';
 import { SessionPicker } from './components/SessionPicker';
 import { MessageItem } from './components/MessageItem';
 import { StarterButton } from './components/StarterButton';
-import { ConversationComposer } from './components/ConversationComposer';
+import { ConversationComposer } from './components/composer/ConversationComposer';
 import { JumpToLatest } from '../../components/ui/JumpToLatest';
 import { CHAT_STARTERS } from './starters';
 import styles from './Conversation.module.css';
