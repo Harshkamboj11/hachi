@@ -439,6 +439,15 @@ describe('OgExplorer tree', () => {
     expect(useStore.getState().ogSel).toBe('web_search');
   });
 
+  it('says which view is on (BB-213)', () => {
+    show();
+    expect(screen.getByRole('button', { name: 'Graph', pressed: true })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tree', pressed: false })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Tree' }));
+    expect(screen.getByRole('button', { name: 'Tree', pressed: true })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Graph', pressed: false })).toBeTruthy();
+  });
+
   it('switches back to the graph', () => {
     show({ ogView: 'tree' });
     fireEvent.click(screen.getByRole('button', { name: 'Graph' }));

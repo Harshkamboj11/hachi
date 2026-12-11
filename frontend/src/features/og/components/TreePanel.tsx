@@ -39,7 +39,6 @@ export function TreePanel({ nodes, ogSel, setOgSel }: TreePanelProps) {
               padding: '8px 14px',
               cursor: 'pointer',
               borderRadius: 8,
-              background: isSel ? 'var(--hachi-cream)' : undefined,
               transition: 'background var(--dur-fast) var(--ease)',
             }}
           >

@@ -2470,6 +2470,33 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: a flex item that holds a name or other unbreakable text, next to something that must stay visible, needs `min-width: 0` and a wrap or an ellipsis.
 - Locked by: `frontend/tests/og-names.test.tsx`, which reads the rules each name gets from its inline style or its CSS Module, through the helpers in `frontend/tests/module-css.ts` that it now shares with `frontend/tests/authoring-phone.test.tsx`.
 
+### BB-211: The OG graph's focus ring never showed
+
+- Symptom: in the OG explorer's graph, a node reached with Tab lit its neighborhood exactly as a mouse hover does, and nothing marked it as focused.
+- Root cause: each node draws a ring for keyboard focus with `opacity={0}` and the class `og-focus-ring`, under a comment saying it shows on keyboard focus, but no stylesheet ever had a rule for that class.
+  The node's own outline is turned off inline, so the browser's focus outline didn't show either.
+- Fix: `g:focus-visible > .og-focus-ring` sets `opacity: 1`, which overrides the opacity attribute, so the brand ring shows around a node with keyboard focus and not on a click.
+- Avoid: an element hidden until a state needs the rule that shows it; check that its class has one, and test for it.
+- Locked by: `frontend/tests/og-hover.test.tsx` (the BB-211 tests), which finds a `:focus-visible` rule that shows the rendered ring, in the global stylesheets or the screen's CSS Modules.
+
+### BB-212: The OG explorer's connection chips never showed their hover
+
+- Symptom: hovering a chip under Connections in the OG explorer changed nothing.
+- Root cause: `.hachi-og-chip:hover` sets a background, but each chip set its resting canvas background inline, and an inline style beats a class rule (the BB-201 pattern).
+  The tree's selected row set its tint inline the same way, which hid nothing visible, since the hover is the same tint, but shadowed the hover rule.
+- Fix: the chip's resting background is a `.hachi-og-chip` base rule, and the selected row's tint is a `.hachi-og-tree-row[aria-current="true"]` rule after the hover rule.
+  Resting screenshots are unchanged.
+- Avoid: never set inline a property that a `:hover`, `:focus`, or `:active` rule of the element's class changes; give the class the resting value instead.
+- Locked by: `frontend/tests/og-hover.test.tsx` (the BB-212 tests), which runs the BB-201 check from `frontend/tests/state-rules.ts` over the graph, the detail cards, and the tree.
+
+### BB-213: The OG explorer's view toggle didn't say which view was on
+
+- Symptom: a screen reader announced the OG explorer's Graph and Tree buttons as two plain buttons, never which view was showing.
+- Root cause: the toggle showed the active view only by its background and text color.
+- Fix: each button sets `aria-pressed` to whether its view is on.
+- Avoid: a toggle that shows its state by color also exposes it with `aria-pressed` or `aria-selected`.
+- Locked by: `frontend/src/features/og/OgExplorer.test.tsx` (the BB-213 test), which finds each button by its pressed state.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

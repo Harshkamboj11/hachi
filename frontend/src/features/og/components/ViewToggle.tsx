@@ -31,10 +31,15 @@ export function ViewToggle({ ogView, setOgView }: ViewToggleProps) {
         padding: 2,
       }}
     >
-      <button onClick={() => setOgView('graph')} style={tabBtnStyle(isGraph)}>
+      <button
+        onClick={() => setOgView('graph')}
+        style={tabBtnStyle(isGraph)}
+        // BB-213: the active view is shown by color alone; say it to assistive tech too.
+        aria-pressed={isGraph}
+      >
         Graph
       </button>
-      <button onClick={() => setOgView('tree')} style={tabBtnStyle(isTree)}>
+      <button onClick={() => setOgView('tree')} style={tabBtnStyle(isTree)} aria-pressed={isTree}>
         Tree
       </button>
     </div>

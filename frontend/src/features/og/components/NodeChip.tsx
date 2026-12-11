@@ -22,7 +22,6 @@ export function NodeChip({ node, showIndex = false, setOgSel }: NodeChipProps) {
         padding: '0 11px',
         borderRadius: 8,
         border: '0.5px solid var(--hachi-line)',
-        background: 'var(--hachi-canvas)',
         fontFamily: 'var(--font-mono)',
         fontSize: 12,
         color: 'var(--hachi-ink)',
