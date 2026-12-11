@@ -914,7 +914,7 @@ function DetailPanel({ dn, nodes, setOgSel }: DetailPanelProps) {
 }
 
 // ── main screen component ─────────────────────────────────────────────────────
-function OgExplorer() {
+export function OgExplorer() {
   const ogNodes = useStore((s) => s.ogNodes);
   const ogSel = useStore((s) => s.ogSel);
   const ogView = useStore((s) => s.ogView);
