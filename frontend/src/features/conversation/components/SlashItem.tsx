@@ -1,3 +1,4 @@
+import styles from './SlashItem.module.css';
 // SlashItem: a row in the "/" slash-command autocomplete popup.
 
 interface SlashItemProps {
@@ -15,33 +16,12 @@ export function SlashItem({ id, cmd, desc, active, onPick }: SlashItemProps) {
       type="button"
       role="option"
       aria-selected={active}
-      className="hachi-slash-item"
+      className={['hachi-slash-item', styles.item].filter(Boolean).join(' ')}
       onClick={onPick}
-      style={{
-        width: '100%',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 11,
-        padding: '11px 14px',
-        border: 'none',
-        borderBottom: '0.5px solid var(--hachi-line)',
-        background: active ? 'var(--hachi-cream)' : 'transparent',
-        cursor: 'pointer',
-        textAlign: 'left',
-        font: 'inherit',
-      }}
+      style={{ background: active ? 'var(--hachi-cream)' : 'transparent' }}
     >
-      <span
-        style={{
-          fontFamily: 'var(--font-mono)',
-          fontSize: 13,
-          color: 'var(--hachi-brand)',
-          minWidth: 96,
-        }}
-      >
-        {cmd}
-      </span>
-      <span style={{ fontSize: 13, color: 'var(--hachi-muted)' }}>{desc}</span>
+      <span className={styles.command}>{cmd}</span>
+      <span className={styles.description}>{desc}</span>
     </button>
   );
 }

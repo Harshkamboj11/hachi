@@ -1,6 +1,7 @@
 // StarterButton: a suggested chat-starter pill shown on an empty conversation.
 
 import { Icon } from '../../../components/icons/Icon';
+import styles from './StarterButton.module.css';
 
 interface StarterButtonProps {
   label: string;
@@ -12,23 +13,11 @@ export function StarterButton({ label, icon, onClick }: StarterButtonProps) {
   return (
     <button
       type="button"
-      className="hachi-starter-pill"
+      className={['hachi-starter-pill', styles.pill].filter(Boolean).join(' ')}
       onClick={onClick}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 7,
-        padding: '9px 14px',
-        borderRadius: 999,
-        border: '0.5px solid var(--hachi-line)',
-        background: 'var(--hachi-surface)',
-        color: 'var(--hachi-ink)',
-        font: 'inherit',
-        fontSize: 13,
-        cursor: 'pointer',
-      }}
+      style={{ background: 'var(--hachi-surface)' }}
     >
-      <span style={{ color: 'var(--hachi-muted)', display: 'inline-flex' }}>
+      <span className={styles.icon}>
         <Icon name={icon} size={14} />
       </span>
       {label}

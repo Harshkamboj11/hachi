@@ -7,7 +7,7 @@
 // rows, ConversationComposer, and ContinuousVoice) live in ./components. This file
 // keeps only the screen's own state and layout.
 
-import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useSearch, useNavigate } from '@tanstack/react-router';
 import { useStore } from '../../lib/store/store';
 import { Icon } from '../../components/icons/Icon';
@@ -32,9 +32,7 @@ import { StarterButton } from './components/StarterButton';
 import { ConversationComposer } from './components/ConversationComposer';
 import { JumpToLatest } from '../../components/ui/JumpToLatest';
 import { CHAT_STARTERS } from './starters';
-
-// Hoisted so the object reference is stable across renders (no inline allocation).
-const STREAMING_ROW_STYLE: React.CSSProperties = { contain: 'content' };
+import styles from './Conversation.module.css';
 
 // ---- Conversation component ----------------------------------------
 
@@ -50,8 +48,6 @@ export function Conversation() {
   const streaming = useStore((s) => s.streaming);
   const inContext = useStore((s) => s.inContext);
   const operator = useStore((s) => s.operator);
-  const spent = useStore((s) => s.spent);
-  const budget = useStore((s) => s.budget);
   const sessions = useStore((s) => s.sessions);
   const integrations = useStore((s) => s.integrations);
   const startTask = useStore((s) => s.startTask);
@@ -77,11 +73,8 @@ export function Conversation() {
   // on every ~48ms delta flush. MessageItem is already React.memo'd so even
   // when messages is a new array, unchanged items bail out in reconciliation.
   const streamingText = streaming && messagesLen > 0 ? messagesRaw[messagesLen - 1].text : '';
-  const messages = useMemo(
-    () => messagesRaw,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [messagesLen, lastMsgId, streaming, streamingText],
-  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the list re-creates only when its shape or the streaming tail changes, not on every store flush
+  const messages = useMemo(() => messagesRaw, [messagesLen, lastMsgId, streaming, streamingText]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   // followOutputRef drives the rAF pin (non-stale); followingState drives the pill render.
@@ -112,6 +105,7 @@ export function Conversation() {
   // at all. Announce the reply once it finishes streaming (not on every token flush,
   // which would be both spammy and defeat the point of chunking the visible render).
   const [srAnnouncement, setSrAnnouncement] = useState('');
+  // biome-ignore lint/correctness/useExhaustiveDependencies: announces once streaming stops or the last reply's text changes; srAnnouncement is only compared
   useEffect(() => {
     if (streaming) return;
     if (
@@ -122,7 +116,6 @@ export function Conversation() {
     ) {
       setSrAnnouncement(lastMsg.text);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [streaming, lastMsg?.text]);
 
   // Refresh recent sessions list on navigate-to (idempotent loader)
@@ -139,6 +132,7 @@ export function Conversation() {
 
   // While the continuous overlay is open, track the last completed (non-streaming)
   // assistant message so the overlay can auto-speak it via gateway/browser TTS.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-checks when a turn finishes or a message arrives, not on every token flush
   useEffect(() => {
     if (!continuousOpen) return;
     if (streaming) return; // still in-flight; wait for it to finish
@@ -146,7 +140,6 @@ export function Conversation() {
     if (last && last.text !== lastAssistantText) {
       setLastAssistantText(last.text);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [streaming, messages.length, continuousOpen]);
 
   // Restore conversation history on mount and when the active session changes.
@@ -166,6 +159,7 @@ export function Conversation() {
 
   // When a past session id arrives via ?session=<id>, fetch and display its transcript.
   // This is display-only: sending a message still goes to the active/new session.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new session param loads a transcript, not a change of the active session
   useEffect(() => {
     if (!sessionParam) return;
     if (sessionParam === activeSessionId) {
@@ -191,7 +185,6 @@ export function Conversation() {
         void loadConversationHistory();
       });
     // Only re-run when the session param changes (ignore activeSessionId here).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionParam]);
 
   // Abort the SSE stream when the conversation screen unmounts so the reader
@@ -208,6 +201,7 @@ export function Conversation() {
   // every ~48ms token flush (~20/s). The rAF is cancelled and re-scheduled on
   // each effect run so multiple flushes in the same frame coalesce into one write.
   const streamingLen = isStreamingLast ? (lastMsg?.text.length ?? 0) : 0;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: new messages and streamed text trigger the pin; the effect reads the DOM, not them
   useEffect(() => {
     if (!followOutputRef.current || !scrollRef.current) return;
     const el = scrollRef.current;
@@ -301,64 +295,29 @@ export function Conversation() {
   }, []);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+    <div className={styles.root}>
       {/* ---- header ---- */}
-      <div
-        className="hachi-conv-header"
-        style={{
-          position: 'relative',
-          display: 'flex',
-          alignItems: 'center',
-          padding: '0 32px',
-          height: 68,
-          flexShrink: 0,
-          borderBottom: '0.5px solid var(--hachi-line)',
-        }}
-      >
+      <div className={styles.header}>
         {/* Session title: click to open the session picker */}
-        <div style={{ position: 'relative' }}>
+        <div className={styles.titleWrap}>
           <button
             type="button"
-            className="hachi-session-title-btn"
+            className={['hachi-session-title-btn', styles.sessionTitleButton]
+              .filter(Boolean)
+              .join(' ')}
             aria-haspopup="menu"
             aria-expanded={pickerOpen}
             onClick={() => setPickerOpen((v) => !v)}
             // Names the action as well as the session; the bare label told users nothing
             // about the picker. Keeps the full title, which the 320px maxWidth truncates.
             title={`${sessionLabel}: switch conversation`}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 5,
-              maxWidth: 320,
-              padding: '4px 8px',
-              borderRadius: 8,
-              // Background + border live in interactive.css, keyed off aria-expanded:
-              // an inline value would out-specify the :hover rule and kill it.
-              cursor: 'pointer',
-              font: 'inherit',
-              fontSize: 16,
-              fontWeight: 500,
-              fontFamily: 'var(--font-display)',
-              color: 'var(--hachi-ink)',
-            }}
+            style={{ borderRadius: 8 }}
           >
+            <span className={styles.sessionTitle}>{sessionLabel}</span>
             <span
-              style={{
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {sessionLabel}
-            </span>
-            <span
-              style={{
-                display: 'inline-flex',
-                flexShrink: 0,
-                transform: pickerOpen ? 'rotate(180deg)' : 'none',
-                transition: 'transform var(--dur) var(--ease)',
-              }}
+              className={[styles.chevron, pickerOpen ? styles.chevronOpen : styles.chevronClosed]
+                .filter(Boolean)
+                .join(' ')}
             >
               <Icon name="chevron-down" size={12} />
             </span>
@@ -375,17 +334,7 @@ export function Conversation() {
             />
           )}
         </div>
-        <span
-          data-status
-          style={{
-            position: 'absolute',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            fontSize: 13,
-            color: 'var(--hachi-muted)',
-            pointerEvents: 'none',
-          }}
-        >
+        <span data-status className={styles.statusText}>
           {chatState}
         </span>
       </div>
@@ -398,35 +347,15 @@ export function Conversation() {
 
       {/* Past-session read-only banner */}
       {isPastSession && (
-        <div
-          role="status"
-          style={{
-            background: 'var(--hachi-cream)',
-            borderBottom: '0.5px solid var(--hachi-line)',
-            padding: '10px 32px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 12,
-            fontSize: 13,
-            color: 'var(--hachi-muted)',
-            flexShrink: 0,
-          }}
-        >
+        <div role="status" className={styles.pastBanner}>
           <Icon name="lock" size={13} />
           Viewing a past conversation (read-only)
           <button
             type="button"
-            className="hachi-ghost-icon-btn-bg"
+            className={['hachi-ghost-icon-btn-bg', styles.pastBannerButton]
+              .filter(Boolean)
+              .join(' ')}
             onClick={() => navigate({ to: '/conversation' })}
-            style={{
-              marginLeft: 'auto',
-              padding: '4px 10px',
-              borderRadius: 8,
-              border: '0.5px solid var(--hachi-line)',
-              font: '500 12px var(--font-body)',
-              color: 'var(--hachi-brand)',
-              cursor: 'pointer',
-            }}
           >
             Back to current conversation
           </button>
@@ -434,64 +363,30 @@ export function Conversation() {
       )}
 
       {/* ---- transcript scroll area ---- */}
-      <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
+      <div className={styles.transcript}>
         {!following && (streaming || messages.length > 0) && (
           <JumpToLatest onClick={jumpToLatest} label="↓ New reply" />
         )}
         <div
           ref={scrollRef}
           onScroll={handleTranscriptScroll}
-          className="hachi-scroll"
-          style={{ height: '100%', overflow: 'auto', padding: '28px 0' }}
+          className={['hachi-scroll', styles.scrollArea].filter(Boolean).join(' ')}
         >
-          <div
-            className="hachi-transcript-inner"
-            style={{
-              maxWidth: 760,
-              margin: '0 auto',
-              padding: '0 32px',
-            }}
-          >
+          <div className={styles.transcriptColumn}>
             {/* ---- empty / welcome state ---- */}
             {chatEmpty && (
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  textAlign: 'center',
-                  gap: 18,
-                  padding: '48px 0',
-                }}
-              >
+              <div className={styles.welcome}>
                 <HachiMark size={56} />
                 <div>
-                  <div
-                    style={{
-                      fontFamily: 'var(--font-display)',
-                      fontWeight: 500,
-                      fontSize: 22,
-                      marginBottom: 6,
-                    }}
-                  >
-                    Hachi is on watch
-                  </div>
-                  <div style={{ fontSize: 15, color: 'var(--hachi-muted)' }}>
+                  <div className={styles.welcomeTitle}>Hachi is on watch</div>
+                  <div className={styles.welcomeSubtitle}>
                     What would you like to do? Hachi works on your machine and asks before anything
                     risky.
                   </div>
                 </div>
                 {/* Only show starters whose integration is connected */}
                 {visibleStarters.length > 0 && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      gap: 9,
-                      justifyContent: 'center',
-                      maxWidth: 560,
-                    }}
-                  >
+                  <div className={styles.starterRow}>
                     {visibleStarters.map((s) => (
                       <StarterButton
                         key={s.label}
@@ -507,14 +402,14 @@ export function Conversation() {
 
             {/* ---- message list (plain, memoized; capped at 400 messages) ---- */}
             {!chatEmpty && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 20, width: '100%' }}>
+              <div className={styles.messageList}>
                 {messages.map((msg, idx) => {
                   const isLast = idx === messages.length - 1;
                   const streamingThis = isLast && isStreamingLast;
                   return (
                     // `contain: content` on the streaming row bounds its reflow/paint
                     // so the growing text never re-lays-out the messages above it.
-                    <div key={msg.id} style={streamingThis ? STREAMING_ROW_STYLE : undefined}>
+                    <div key={msg.id} className={streamingThis ? styles.streamingRow : undefined}>
                       <MessageItem
                         msg={msg}
                         isLast={isLast}
@@ -531,9 +426,9 @@ export function Conversation() {
 
             {/* ---- in-context leash prompt ---- */}
             {inContext && (
-              <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+              <div className={styles.leashRow}>
                 {/* spacer aligns with Hachi avatar column */}
-                <div style={{ width: 34, flexShrink: 0 }} />
+                <div className={styles.avatarSpacer} />
                 <LeashPrompt
                   request={inContext.request}
                   action={inContext.action}

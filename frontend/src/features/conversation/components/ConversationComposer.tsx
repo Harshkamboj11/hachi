@@ -1,7 +1,8 @@
 // ConversationComposer: the message input row: text/slash-commands,
 // attachments, voice modes (push-to-talk/dictate/continuous), and send/stop.
 
-import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
+import type React from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from '../../../lib/store/store';
 import { Icon } from '../../../components/icons/Icon';
 import { uploadFile, makeOptimisticAttachment, getFileMeta } from '../../../lib/data/domains/files';
@@ -16,6 +17,7 @@ import { SlashItem } from './SlashItem';
 import { AttachmentChip } from './AttachmentChip';
 import { VoiceOption } from './VoiceOption';
 import { VoiceWave } from './VoiceWave';
+import styles from './ConversationComposer.module.css';
 
 // ---- slash command items (prototype renderVals lines 2214–2219) ------
 // /routine, /dry-run, /budget, /delegate, /plan are not listed: no backend endpoint
@@ -84,11 +86,12 @@ export const ConversationComposer = memo(function ConversationComposer({
     if (!composer.startsWith('/')) setSlashDismissed(false);
   }, [composer]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the draft text triggers the resize; the effect measures the textarea, not the text
   useEffect(() => {
     const ta = textareaRef.current;
     if (!ta) return;
     ta.style.height = 'auto';
-    ta.style.height = Math.min(ta.scrollHeight, 140) + 'px';
+    ta.style.height = `${Math.min(ta.scrollHeight, 140)}px`;
   }, [composer]);
 
   // Stop any in-flight recognition / recording when the composer unmounts.
@@ -108,9 +111,10 @@ export const ConversationComposer = memo(function ConversationComposer({
   const menuVisible = slashOpen && !slashDismissed && filtered.length > 0;
 
   // Drive slashIdx: 0 when menu opens or filtered list changes, -1 when hidden
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a change in the filtered count resets the highlight to the first item
   useEffect(() => {
     setSlashIdx(menuVisible ? 0 : -1);
-  }, [menuVisible, filtered.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [menuVisible, filtered.length]);
 
   function handleInput(e: React.ChangeEvent<HTMLTextAreaElement>) {
     setComposer(e.target.value);
@@ -120,16 +124,19 @@ export const ConversationComposer = memo(function ConversationComposer({
     if (canSend) startTask(composer);
   }
 
-  function handleSlashPick(cmd: string) {
-    if (cmd === '/sessions') {
-      setComposer('');
+  const handleSlashPick = useCallback(
+    (cmd: string) => {
+      if (cmd === '/sessions') {
+        setComposer('');
+        setSlashIdx(-1);
+        onOpenSessionsPicker();
+        return;
+      }
+      setComposer(`${cmd} `);
       setSlashIdx(-1);
-      onOpenSessionsPicker();
-      return;
-    }
-    setComposer(cmd + ' ');
-    setSlashIdx(-1);
-  }
+    },
+    [setComposer, onOpenSessionsPicker],
+  );
 
   // ── File picker ──────────────────────────────────────────────
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -178,7 +185,7 @@ export const ConversationComposer = memo(function ConversationComposer({
       const target = e.target as Node;
       // Ignore clicks on the toggle button. Its own onClick handles closing;
       // otherwise mousedown-close + click-reopen would leave the menu stuck open.
-      if (voiceBtnRef.current && voiceBtnRef.current.contains(target)) return;
+      if (voiceBtnRef.current?.contains(target)) return;
       if (voiceMenuRef.current && !voiceMenuRef.current.contains(target)) {
         setVoiceMenuOpen(false);
       }
@@ -210,7 +217,7 @@ export const ConversationComposer = memo(function ConversationComposer({
 
   // ── Dictate: stream a live transcript into the composer ──
   function startDictate() {
-    dictateBaseRef.current = composer.trim() ? composer.trim() + ' ' : '';
+    dictateBaseRef.current = composer.trim() ? `${composer.trim()} ` : '';
     if (hasBrowserSpeech) {
       const handle = startRecognition({
         continuous: true,
@@ -369,47 +376,25 @@ export const ConversationComposer = memo(function ConversationComposer({
         if (canSend) startTask(composer);
       }
     },
-    [slashOpen, slashIdx, filtered, canSend, composer, startTask, setSlashDismissed],
+    [slashOpen, slashIdx, filtered, canSend, composer, startTask, handleSlashPick],
   );
 
   const dictating = voiceMode === 'dictate';
   const isPush = voiceMode === 'push';
 
   return (
-    <div
-      className="hachi-composer-wrap"
-      style={{
-        flexShrink: 0,
-        borderTop: '0.5px solid var(--hachi-line)',
-        background: 'var(--hachi-canvas)',
-        padding: '16px 32px 22px',
-      }}
-    >
+    <div className={styles.composerWrap}>
+      {/* biome-ignore lint/a11y/useFocusableInteractive: ARIA 1.1 combobox wrapper; focus stays on the textarea inside, which carries aria-autocomplete and aria-activedescendant */}
       <div
         role="combobox"
         aria-haspopup="listbox"
         aria-expanded={menuVisible}
-        style={{
-          maxWidth: 760,
-          margin: '0 auto',
-          position: 'relative',
-        }}
+        className={styles.composerInner}
       >
         {menuVisible && (
           <div
             id="hachi-slash-listbox"
-            style={{
-              position: 'absolute',
-              bottom: 'calc(100% + 8px)',
-              left: 0,
-              right: 0,
-              background: 'var(--hachi-surface)',
-              border: '0.5px solid var(--hachi-line)',
-              borderRadius: 12,
-              overflow: 'hidden',
-              boxShadow: '0 8px 24px rgba(28,26,32,.08)',
-              zIndex: 10,
-            }}
+            className={styles.slashMenu}
             role="listbox"
             aria-label="Slash commands"
           >
@@ -428,14 +413,7 @@ export const ConversationComposer = memo(function ConversationComposer({
 
         {/* Pending attachment chips */}
         {pendingAttachments.length > 0 && (
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: 8,
-              padding: '0 2px 10px',
-            }}
-          >
+          <div className={styles.attachmentRow}>
             {pendingAttachments.map((a) => (
               <AttachmentChip
                 key={a.fileId}
@@ -455,30 +433,9 @@ export const ConversationComposer = memo(function ConversationComposer({
             ref={voiceMenuRef}
             role="menu"
             aria-label="Talk to Hachi"
-            style={{
-              position: 'absolute',
-              bottom: 'calc(100% + 8px)',
-              right: 0,
-              width: 308,
-              background: 'var(--hachi-surface)',
-              border: '0.5px solid var(--hachi-line)',
-              borderRadius: 14,
-              overflow: 'hidden',
-              boxShadow: '0 8px 28px rgba(28,26,32,.12)',
-              zIndex: 11,
-              animation: 'hachiPop .14s ease',
-            }}
+            className={styles.voiceMenu}
           >
-            <div
-              style={{
-                padding: '11px 14px 9px',
-                fontSize: 12,
-                color: 'var(--hachi-muted)',
-                borderBottom: '0.5px solid var(--hachi-line)',
-              }}
-            >
-              Talk to Hachi
-            </div>
+            <div className={styles.voiceMenuTitle}>Talk to Hachi</div>
             <VoiceOption
               icon="mic"
               name="Push to talk"
@@ -506,42 +463,30 @@ export const ConversationComposer = memo(function ConversationComposer({
           type="file"
           multiple
           accept="image/*,text/*,application/json,application/pdf,.md,.csv,.ts,.tsx,.js,.jsx,.py,.go,.rs,.java"
-          style={{ display: 'none' }}
+          className={styles.fileInput}
           onChange={handleFileChange}
         />
 
         {/* ── input row: normal + dictate ── */}
         {!isPush && (
-          <div
-            style={{
-              display: 'flex',
-              gap: 6,
-              alignItems: 'flex-end',
-              background: 'var(--hachi-surface)',
-              border: '0.5px solid var(--hachi-line)',
-              borderRadius: 14,
-              padding: '7px 8px',
-            }}
-          >
+          <div className={styles.inputRow}>
             {/* File attach */}
             <button
               type="button"
-              className="hachi-composer-attach-btn"
+              className={[
+                'hachi-composer-attach-btn',
+                styles.attachButton,
+                uploading || streaming ? styles.attachButtonBusy : styles.attachButtonReady,
+                streaming ? styles.attachButtonDimmed : styles.attachButtonFull,
+              ]
+                .filter(Boolean)
+                .join(' ')}
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading || streaming}
               title="Attach a file"
               style={{
-                flexShrink: 0,
-                width: 42,
-                height: 42,
-                borderRadius: 10,
-                border: 'none',
                 background: 'transparent',
                 color: uploading ? 'var(--hachi-brand)' : 'var(--hachi-muted)',
-                display: 'grid',
-                placeItems: 'center',
-                cursor: uploading || streaming ? 'default' : 'pointer',
-                opacity: streaming ? 0.4 : 1,
               }}
             >
               <Icon name={uploading ? 'refresh' : 'paperclip'} size={18} />
@@ -560,58 +505,22 @@ export const ConversationComposer = memo(function ConversationComposer({
               aria-activedescendant={
                 menuVisible && slashIdx >= 0 ? `slash-item-${slashIdx}` : undefined
               }
-              style={{
-                flex: 1,
-                resize: 'none',
-                border: 'none',
-                background: 'transparent',
-                font: 'inherit',
-                fontSize: 15,
-                lineHeight: '24px',
-                color: 'var(--hachi-ink)',
-                outline: 'none',
-                padding: '9px 4px',
-                maxHeight: 140,
-                overflowY: 'auto',
-              }}
+              className={styles.textarea}
             />
 
             {/* Dictating indicator + stop, OR the Talk-to-Hachi mic */}
             {dictating ? (
               <>
-                <div
-                  style={{
-                    flexShrink: 0,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 9,
-                    padding: '0 6px 0 2px',
-                  }}
-                >
+                <div className={styles.dictateStatus}>
                   <VoiceWave height={20} color="var(--hachi-brand)" />
-                  <span
-                    style={{ fontSize: 12.5, color: 'var(--hachi-muted)', whiteSpace: 'nowrap' }}
-                  >
-                    Dictating…
-                  </span>
+                  <span className={styles.dictateLabel}>Dictating…</span>
                 </div>
                 <button
                   type="button"
                   onClick={stopDictate}
                   title="Stop dictation"
                   aria-label="Stop dictation"
-                  style={{
-                    flexShrink: 0,
-                    width: 42,
-                    height: 42,
-                    borderRadius: 10,
-                    border: 'none',
-                    background: 'var(--hachi-brand)',
-                    color: 'var(--hachi-canvas)',
-                    display: 'grid',
-                    placeItems: 'center',
-                    cursor: 'pointer',
-                  }}
+                  className={styles.dictateStopButton}
                 >
                   <Icon name="stop" size={15} />
                 </button>
@@ -620,22 +529,16 @@ export const ConversationComposer = memo(function ConversationComposer({
               <button
                 ref={voiceBtnRef}
                 type="button"
-                className="hachi-composer-voice-btn"
+                className={['hachi-composer-voice-btn', styles.voiceButton]
+                  .filter(Boolean)
+                  .join(' ')}
                 onClick={() => setVoiceMenuOpen((v) => !v)}
                 aria-haspopup="menu"
                 aria-expanded={voiceMenuOpen}
                 title="Talk to Hachi"
                 style={{
-                  flexShrink: 0,
-                  width: 42,
-                  height: 42,
-                  borderRadius: 10,
-                  border: 'none',
                   background: voiceMenuOpen ? 'var(--hachi-cream)' : undefined,
                   color: voiceMenuOpen ? 'var(--hachi-ink)' : undefined,
-                  display: 'grid',
-                  placeItems: 'center',
-                  cursor: 'pointer',
                 }}
               >
                 <Icon name="mic" size={18} />
@@ -645,21 +548,10 @@ export const ConversationComposer = memo(function ConversationComposer({
             {streaming && (
               <button
                 type="button"
-                className="hachi-cancel-btn"
+                className={['hachi-cancel-btn', styles.stopButton].filter(Boolean).join(' ')}
                 aria-label="Stop generating"
                 onClick={stopStreaming}
-                style={{
-                  flexShrink: 0,
-                  width: 42,
-                  height: 42,
-                  borderRadius: 10,
-                  border: '1px solid var(--hachi-trust)',
-                  background: 'transparent',
-                  color: 'var(--hachi-trust)',
-                  display: 'grid',
-                  placeItems: 'center',
-                  cursor: 'pointer',
-                }}
+                style={{ background: 'transparent' }}
               >
                 <Icon name="stop" size={16} />
               </button>
@@ -667,19 +559,10 @@ export const ConversationComposer = memo(function ConversationComposer({
 
             <button
               type="button"
-              className="hachi-mcp-submit-btn"
+              className={['hachi-mcp-submit-btn', styles.submitButton].filter(Boolean).join(' ')}
               aria-label="Send message"
               onClick={handleSend}
               disabled={!canSend}
-              style={{
-                flexShrink: 0,
-                width: 42,
-                height: 42,
-                borderRadius: 10,
-                border: '0.5px solid transparent',
-                display: 'grid',
-                placeItems: 'center',
-              }}
             >
               <Icon name="send" size={16} />
             </button>
@@ -688,35 +571,16 @@ export const ConversationComposer = memo(function ConversationComposer({
 
         {/* ── input row: push-to-talk ── */}
         {isPush && (
-          <div
-            style={{
-              display: 'flex',
-              gap: 10,
-              alignItems: 'center',
-              background: 'var(--hachi-surface)',
-              border: '0.5px solid var(--hachi-line)',
-              borderRadius: 14,
-              padding: 8,
-            }}
-          >
+          <div className={styles.pushRow}>
             <button
               type="button"
-              className="hachi-composer-attach-btn"
+              className={['hachi-composer-attach-btn', styles.pushAttachButton]
+                .filter(Boolean)
+                .join(' ')}
               onClick={exitVoice}
               title="Leave voice"
               aria-label="Leave voice"
-              style={{
-                flexShrink: 0,
-                width: 42,
-                height: 42,
-                borderRadius: 10,
-                border: 'none',
-                background: 'transparent',
-                color: 'var(--hachi-muted)',
-                display: 'grid',
-                placeItems: 'center',
-                cursor: 'pointer',
-              }}
+              style={{ background: 'transparent', color: 'var(--hachi-muted)' }}
             >
               <Icon name="x" size={18} />
             </button>
@@ -734,45 +598,33 @@ export const ConversationComposer = memo(function ConversationComposer({
                 holdEnd();
               }}
               aria-label={pushRecording ? 'Release to send' : 'Hold to talk'}
+              className={[
+                styles.pushButton,
+                pushRecording ? styles.pushButtonRecording : styles.pushButtonIdle,
+              ]
+                .filter(Boolean)
+                .join(' ')}
               style={{
-                flex: 1,
-                height: 48,
                 borderRadius: 11,
                 border: `0.5px solid ${pushRecording ? 'transparent' : 'var(--hachi-line)'}`,
-                background: pushRecording ? 'var(--hachi-brand)' : 'var(--hachi-cream)',
-                color: pushRecording ? 'var(--hachi-canvas)' : 'var(--hachi-ink)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 11,
-                cursor: 'pointer',
-                font: 'inherit',
-                userSelect: 'none',
               }}
             >
               {pushRecording ? (
                 <>
                   <VoiceWave height={22} color="currentColor" />
-                  <span style={{ fontSize: 14, fontWeight: 500 }}>Release to send</span>
+                  <span className={styles.releaseLabel}>Release to send</span>
                 </>
               ) : (
                 <>
                   <Icon name="mic" size={18} />
-                  <span style={{ fontSize: 14, fontWeight: 500 }}>Hold to talk</span>
+                  <span className={styles.holdLabel}>Hold to talk</span>
                 </>
               )}
             </button>
           </div>
         )}
 
-        <div
-          style={{
-            fontSize: 12,
-            color: 'var(--hachi-muted)',
-            marginTop: 8,
-            textAlign: 'center',
-          }}
-        >
+        <div className={styles.hint}>
           Hachi runs on your machine · it asks before anything risky · you can stop anytime
         </div>
       </div>

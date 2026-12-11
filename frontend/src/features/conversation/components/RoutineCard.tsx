@@ -6,6 +6,7 @@ import { useStore } from '../../../lib/store/store';
 import { Icon } from '../../../components/icons/Icon';
 import type { ChatMessage } from '../../../lib/data/types';
 import { fmtUSD } from '../../../lib/ui/format';
+import styles from './RoutineCard.module.css';
 
 interface RoutineCardProps {
   routine: NonNullable<ChatMessage['routine']>;
@@ -22,44 +23,18 @@ export const RoutineCard = React.memo(function RoutineCard({ routine, msgId }: R
   const notCreated = !created;
 
   return (
-    <div
-      style={{
-        border: '0.5px solid var(--hachi-line)',
-        borderRadius: 14,
-        background: 'var(--hachi-surface)',
-        padding: 18,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 14,
-      }}
-    >
+    <div className={styles.card}>
       {/* title row */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <span style={{ color: 'var(--hachi-trust)', display: 'inline-flex' }}>
+      <div className={styles.titleRow}>
+        <span className={styles.titleIcon}>
           <Icon name="repeat" size={18} />
         </span>
-        <span
-          style={{
-            fontFamily: 'var(--font-display)',
-            fontWeight: 500,
-            fontSize: 16,
-          }}
-        >
-          {routine.title}
-        </span>
+        <span className={styles.title}>{routine.title}</span>
       </div>
 
       {/* trigger */}
       {routine.trigger && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            fontSize: 13,
-            color: 'var(--hachi-muted)',
-          }}
-        >
+        <div className={styles.trigger}>
           <Icon name="calendar" size={14} />
           {routine.trigger}
         </div>
@@ -68,27 +43,11 @@ export const RoutineCard = React.memo(function RoutineCard({ routine, msgId }: R
       {/* steps */}
       {steps.length > 0 && (
         <div>
-          <div style={{ fontSize: 12, color: 'var(--hachi-muted)', marginBottom: 7 }}>Steps</div>
+          <div className={styles.stepsLabel}>Steps</div>
           {steps.map((step, i) => (
-            <div
-              key={i}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 9,
-                fontSize: 14,
-                padding: '4px 0',
-              }}
-            >
-              <span
-                style={{
-                  width: 5,
-                  height: 5,
-                  borderRadius: '50%',
-                  background: 'var(--hachi-trust)',
-                  flexShrink: 0,
-                }}
-              />
+            // biome-ignore lint/suspicious/noArrayIndexKey: steps can repeat and the list never reorders
+            <div key={i} className={styles.step}>
+              <span className={styles.stepDot} />
               {step}
             </div>
           ))}
@@ -96,85 +55,40 @@ export const RoutineCard = React.memo(function RoutineCard({ routine, msgId }: R
       )}
 
       {/* footer: needs + cost */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          borderTop: '0.5px solid var(--hachi-line)',
-          paddingTop: 12,
-        }}
-      >
-        <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+      <div className={styles.footer}>
+        <div className={styles.needs}>
           {needs.map((need, i) => (
-            <span
-              key={i}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-                padding: '4px 9px',
-                borderRadius: 999,
-                background: 'var(--hachi-cream)',
-                fontSize: 12,
-                color: 'var(--hachi-ink)',
-              }}
-            >
+            // biome-ignore lint/suspicious/noArrayIndexKey: needs can repeat and the list never reorders
+            <span key={i} className={styles.need}>
               <Icon name="leash" size={12} />
               {need}
             </span>
           ))}
         </div>
         {typeof routine.costPerRun === 'number' && (
-          <span
-            style={{
-              fontSize: 13,
-              color: 'var(--hachi-muted)',
-              fontVariantNumeric: 'tabular-nums',
-            }}
-          >
-            {fmtUSD(routine.costPerRun)}/run
-          </span>
+          <span className={styles.costPerRun}>{fmtUSD(routine.costPerRun)}/run</span>
         )}
       </div>
 
       {/* actions (not yet created) */}
       {notCreated && (
-        <div style={{ display: 'flex', gap: 9 }}>
+        <div className={styles.actions}>
           <button
             type="button"
-            className="hachi-cancel-btn"
+            className={['hachi-cancel-btn', styles.dryRunButton].filter(Boolean).join(' ')}
             onClick={() => dryRunRoutine(msgId)}
-            style={{
-              flex: 1,
-              height: 38,
-              borderRadius: 10,
-              border: '1px solid var(--hachi-trust)',
-              background: 'transparent',
-              color: 'var(--hachi-trust)',
-              font: '500 13px var(--font-body)',
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 7,
-            }}
+            style={{ background: 'transparent' }}
           >
             <Icon name="play" size={14} />
             Try once (dry run)
           </button>
           <button
             type="button"
-            className="hachi-mcp-submit-btn"
+            className={['hachi-mcp-submit-btn', styles.createButton].filter(Boolean).join(' ')}
             onClick={() => createRoutine(msgId)}
             style={{
-              flex: 1,
-              height: 38,
-              borderRadius: 10,
-              border: '0.5px solid transparent',
               background: 'var(--hachi-brand-hover)',
               color: 'var(--hachi-canvas)',
-              font: '500 13px var(--font-body)',
               cursor: 'pointer',
             }}
           >
@@ -185,18 +99,7 @@ export const RoutineCard = React.memo(function RoutineCard({ routine, msgId }: R
 
       {/* created confirmation */}
       {created && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            fontSize: 13,
-            color: 'var(--hachi-success-fg)',
-            background: 'var(--hachi-success-tint)',
-            padding: '9px 12px',
-            borderRadius: 10,
-          }}
-        >
+        <div className={styles.createdNotice}>
           <Icon name="check" size={15} />
           On watch. Runs weekdays at 8:00
         </div>
