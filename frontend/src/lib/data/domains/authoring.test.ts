@@ -116,3 +116,17 @@ describe('applyAuthoring and revertAuthoring (BB-202)', () => {
     expect(useStore.getState().authAppliedTarget).toBeNull();
   });
 });
+
+describe('applyAuthoring result (BB-203)', () => {
+  it('reports success', async () => {
+    apiSendMock.mockResolvedValue({ ok: true, reindexed_ms: 5 });
+    apiGetMock.mockResolvedValue([]);
+    expect(await applyAuthoring('a.og')).toBe(true);
+  });
+
+  it('reports a failure and leaves the target unapplied', async () => {
+    apiSendMock.mockRejectedValue(new Error('No pending proposal'));
+    expect(await applyAuthoring('a.og')).toBe(false);
+    expect(useStore.getState().authAppliedTarget).toBeNull();
+  });
+});

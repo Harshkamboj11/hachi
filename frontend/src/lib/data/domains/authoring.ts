@@ -180,11 +180,13 @@ export async function generateAuthoring(name: string, prompt: string): Promise<G
  * (uses real reindexed_ms for the toast). On error shows an error toast
  * and does NOT flip authApplied so the user can retry.
  * In mock mode: applies optimistically as before.
+ * Resolves to whether the patch was applied, so the caller keeps the patch
+ * on screen to retry when it wasn't (BB-203).
  */
-export async function applyAuthoring(name: string): Promise<void> {
+export async function applyAuthoring(name: string): Promise<boolean> {
   if (USE_MOCKS) {
     useStore.getState().applyPatch(name);
-    return;
+    return true;
   }
   try {
     const resp = await apiSend<{ ok: boolean; reindexed_ms: number }>(
@@ -195,10 +197,12 @@ export async function applyAuthoring(name: string): Promise<void> {
     useStore.getState().applyPatch(name, resp?.reindexed_ms);
     // Refresh the targets list to pick up server-side state
     await loadAuthoring();
+    return true;
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Apply failed. Try again.';
     useStore.getState().showToast(msg, 'blocked');
     // Network errors surface the reconnecting banner via client.ts callback.
+    return false;
   }
 }
 

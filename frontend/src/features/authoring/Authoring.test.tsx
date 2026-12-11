@@ -82,7 +82,7 @@ beforeEach(() => {
   data.loadAuthoring.mockResolvedValue(undefined);
   data.loadAuthoringSource.mockResolvedValue({ source: '', diff: [] });
   data.generateAuthoring.mockResolvedValue({ diff: DIFF });
-  data.applyAuthoring.mockResolvedValue(undefined);
+  data.applyAuthoring.mockResolvedValue(true);
   data.revertAuthoring.mockResolvedValue(undefined);
   data.saveAuthoringSource.mockResolvedValue({ ok: true });
   rejectPatch.mockClear();
@@ -406,6 +406,22 @@ describe('Authoring generate patch', () => {
   });
 });
 
+// BB-203: the gateway keeps the proposal when applying it fails, so the screen
+// must keep the patch too, or there is nothing to retry.
+describe('Authoring apply failure (BB-203)', () => {
+  it('keeps the patch when applying it fails, so you can retry', async () => {
+    data.applyAuthoring.mockResolvedValue(false);
+    show();
+    typePrompt('raise the budget');
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Apply patch' }));
+    await act(async () => undefined);
+    expect(screen.getByText('+2 −1 lines · deep_research.og')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Apply patch' }));
+    expect(data.applyAuthoring).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('Authoring applied patch', () => {
   it('shows the applied badge, Revert, and where it was written', () => {
     show({ authAppliedTarget: 'deep_research.og' });
@@ -478,7 +494,7 @@ describe('Authoring after you switch targets (BB-202)', () => {
   });
 
   it("keeps the new target's patch when an apply for the old one finishes", async () => {
-    const applying = deferred<undefined>();
+    const applying = deferred<boolean>();
     data.applyAuthoring.mockReturnValue(applying.promise);
     show();
     typePrompt('raise the budget');
@@ -488,7 +504,7 @@ describe('Authoring after you switch targets (BB-202)', () => {
     typePrompt('add a tool');
     fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
     await screen.findByText('+2 −1 lines · brain-core.og');
-    await act(async () => applying.resolve(undefined));
+    await act(async () => applying.resolve(true));
     expect(screen.getByText('+2 −1 lines · brain-core.og')).toBeTruthy();
   });
 });

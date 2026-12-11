@@ -2383,6 +2383,16 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: when a screen works on a selected item, check that the item is still selected before showing or storing the answer to an async call made for it.
 - Locked by: `frontend/src/features/authoring/Authoring.test.tsx` (the "after you switch targets" tests) and `frontend/src/lib/data/domains/authoring.test.ts`.
 
+### BB-203: A failed apply on the authoring screen threw the patch away
+
+- Symptom: on the Authoring screen, when applying a generated patch failed (the gateway was busy, or a network error), an error toast appeared and the patch vanished with its Reject and Apply buttons.
+  The gateway still held the proposal, but there was nothing on screen to retry, so you had to generate the patch again.
+- Root cause: `applyAuthoring()` caught the error and resolved the same way it did on success, and the screen cleared the generated diff whenever it resolved.
+  Its own comment said a failure leaves the patch unapplied "so the user can retry", but nothing kept the patch.
+- Fix: `applyAuthoring()` resolves to whether the patch was applied, and `usePatchDraft` clears the diff only when it was.
+- Avoid: when a wrapper turns errors into a toast, return whether the call worked, so callers don't treat a failure as done.
+- Locked by: `frontend/src/features/authoring/Authoring.test.tsx` (the apply failure test) and `frontend/src/lib/data/domains/authoring.test.ts` (the `applyAuthoring` result tests).
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

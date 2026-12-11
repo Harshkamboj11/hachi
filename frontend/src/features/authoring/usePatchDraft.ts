@@ -81,8 +81,9 @@ export function usePatchDraft(target: string): PatchDraft {
       if (!target) return;
       const draft = draftFor.current;
       // BB-202: once the target has changed, the diff on screen is the new target's.
-      void applyAuthoring(target).then(() => {
-        if (draft === draftFor.current) setGeneratedDiff(null);
+      // BB-203: a failed apply keeps the patch, which the gateway still holds, to retry.
+      void applyAuthoring(target).then((applied) => {
+        if (applied && draft === draftFor.current) setGeneratedDiff(null);
       });
     },
   };
