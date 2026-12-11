@@ -25,6 +25,7 @@ export function SaveErrorBanner({ message, onDismiss }: SaveErrorBannerProps) {
       <span style={{ flex: 1 }}>{message}</span>
       <button
         onClick={onDismiss}
+        aria-label="Dismiss"
         style={{
           background: 'none',
           border: 'none',

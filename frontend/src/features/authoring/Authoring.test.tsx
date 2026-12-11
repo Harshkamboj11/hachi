@@ -447,6 +447,30 @@ describe('Authoring on a narrow screen (BB-204)', () => {
   });
 });
 
+// BB-206: the dismiss buttons hold only an icon, which screen readers skip, so they
+// need a name of their own.
+describe('Authoring dismiss buttons (BB-206)', () => {
+  it('names the button that dismisses a save error', async () => {
+    data.saveAuthoringSource.mockResolvedValue({ ok: false, message: 'does not parse' });
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('does not parse');
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByText('does not parse')).toBeNull();
+  });
+
+  it('names the button that dismisses a generate error', async () => {
+    data.generateAuthoring.mockResolvedValue({ diff: [], error: 'no API key' });
+    show();
+    typePrompt('raise the budget');
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    await screen.findByText('no API key');
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByText('no API key')).toBeNull();
+  });
+});
+
 describe('Authoring applied patch', () => {
   it('shows the applied badge, Revert, and where it was written', () => {
     show({ authAppliedTarget: 'deep_research.og' });

@@ -85,7 +85,7 @@ export function PatchSummary({
             {applied ? (
               <button
                 onClick={onRevert}
-                className="hachi-ghost-icon-btn-bg"
+                className="hachi-auth-revert-btn"
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -94,7 +94,6 @@ export function PatchSummary({
                   padding: '0 13px',
                   borderRadius: 10,
                   border: '0.5px solid var(--hachi-line)',
-                  background: 'var(--hachi-canvas)',
                   color: 'var(--hachi-ink)',
                   font: '500 13px var(--font-body)',
                   cursor: 'pointer',

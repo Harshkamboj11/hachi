@@ -64,7 +64,6 @@ export function TargetList({ targets, selected, onSelect }: TargetListProps) {
                 padding: '8px 10px',
                 borderRadius: 8,
                 cursor: 'pointer',
-                background: isSelected ? 'var(--hachi-brand-tint)' : undefined,
                 transition: 'background var(--dur-fast) var(--ease)',
               }}
             >

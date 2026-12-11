@@ -2408,6 +2408,25 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: a grid track that holds code, `nowrap` text, or other unbreakable content needs a zero minimum, `minmax(0, 1fr)`, not a bare `1fr`.
 - Locked by: `frontend/tests/authoring-phone.test.ts`, which reads the phone rule and fails when its flexible track has no zero minimum, and `frontend/src/features/authoring/Authoring.test.tsx` (the narrow screen tests), which pin the styles that let the header name and the summary give way.
 
+### BB-205: The revert button on the authoring screen never showed its hover
+
+- Symptom: on the Authoring screen, after applying a patch, hovering the Revert button changed nothing.
+- Root cause: the button used `.hachi-ghost-icon-btn-bg`, whose `:hover` rule changes the background, but it set its resting canvas background inline, and an inline style beats a class rule (the BB-201 pattern).
+  The selected target row did the same with its tint, which hid the row hover only where it was meant to stay hidden.
+- Fix: Revert has its own `.hachi-auth-revert-btn` class with the canvas background and the cream hover, as BB-201 did for the first-run setup button, because the ghost class's transparent base would change its resting look.
+  The selected row's tint moved from the inline style to a `.hachi-auth-target-row[aria-current="true"]` rule after the `:hover` rule, so it still wins there and nothing shadows the hover rule.
+  Resting screenshots are unchanged.
+- Avoid: never set inline a property that a `:hover`, `:focus`, or `:active` rule of the element's class changes; give the class the resting value instead.
+- Locked by: `frontend/tests/authoring-hover.test.tsx`, which renders each state of the screen and runs the BB-201 check from `frontend/tests/state-rules.ts`, now shared with `frontend/tests/home-hover.test.tsx`.
+
+### BB-206: The authoring error banners' dismiss buttons had no name
+
+- Symptom: a screen reader announced the button that dismisses a save error or a generate error on the Authoring screen as just "button".
+- Root cause: each button held only an `Icon`, which is `aria-hidden` unless it gets a label, and the button had no `aria-label`.
+- Fix: both buttons have `aria-label="Dismiss"`, as the toast's dismiss button does.
+- Avoid: give every icon-only button an `aria-label`.
+- Locked by: `frontend/src/features/authoring/Authoring.test.tsx` (the dismiss button tests), which find the buttons by role and name.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.
