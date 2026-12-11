@@ -45,163 +45,10 @@
   gap: 30px;
 }
 
-.startCard {
-  background: var(--hachi-surface);
-  border: 0.5px solid var(--hachi-line);
-  border-radius: 16px;
-  padding: 22px;
-}
-
-.startHeading {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-
-.startTitle {
-  font-family: var(--font-display);
-  font-weight: 500;
-  font-size: 18px;
-}
-
-.askForm {
-  display: flex;
-  gap: 10px;
-  align-items: stretch;
-}
-
-.askInput {
-  flex: 1;
-  min-width: 0;
-  height: 46px;
-  padding: 0 16px;
-  background: var(--hachi-canvas);
-  font: inherit;
-  font-size: 15px;
-  color: var(--hachi-ink);
-  outline: none;
-  border-radius: 10px;
-}
-
-.askButton {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 46px;
-  padding: 0 20px;
-  border-radius: 10px;
-  border: 0.5px solid transparent;
-  color: var(--hachi-canvas);
-  font: 500 14px var(--font-body);
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease);
-}
-
-.starterRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 14px;
-}
-
-.starterChip {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 44px;
-  padding: 7px 13px;
-  border-radius: 999px;
-  border: 0.5px solid var(--hachi-line);
-  color: var(--hachi-ink);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-  transition: background var(--dur-fast) var(--ease);
-}
-
-.starterIcon {
-  color: var(--hachi-muted);
-  display: inline-flex;
-}
-
-.needsYouHeading {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin-bottom: 14px;
-}
-
-.leashIcon {
-  color: var(--hachi-brand);
-  display: inline-flex;
-}
-
-.needsYouTitle {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 500;
-  font-size: 16px;
-}
-
-.needsYouCount {
-  font-size: 13px;
-  color: var(--hachi-muted);
-}
-
-.approvalList {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.sectionTitle {
-  margin: 0 0 14px;
-  font-family: var(--font-display);
-  font-weight: 500;
-  font-size: 16px;
-}
-
-.runGrid {
-  display: grid;
-  gap: 14px;
-  grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr));
-}
-
-.nothingRunning {
-  font-size: 14px;
-  color: var(--hachi-muted);
-}
-
 .twoColumns {
   display: grid;
   gap: 24px;
   grid-template-columns: 1fr 1fr;
-}
-
-.listCard {
-  background: var(--hachi-surface);
-  border: 0.5px solid var(--hachi-line);
-  border-radius: 16px;
-  overflow: hidden;
-}
-
-.emptyNote {
-  padding: 14px 16px;
-  font-size: 13px;
-  color: var(--hachi-muted);
-}
-
-.manageRoutinesButton {
-  width: 100%;
-  padding: 13px;
-  padding-left: 16px;
-  border: none;
-  color: var(--hachi-trust);
-  font: 500 13px var(--font-body);
-  cursor: pointer;
-  text-align: left;
-  transition: background var(--dur-fast) var(--ease);
 }
 
 @media (max-width: 767px) {
@@ -219,10 +66,6 @@
     padding: 16px 16px 64px;
   }
 
-  .runGrid {
-    grid-template-columns: 1fr;
-  }
-
   .twoColumns {
     grid-template-columns: 1fr;
   }
@@ -233,16 +76,5 @@
     position: static;
     transform: none;
     margin-left: auto;
-  }
-
-  /* Stack the input and the button on narrow viewports. */
-  .askForm {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .askForm > .askButton {
-    width: 100%;
-    justify-content: center;
   }
 }
