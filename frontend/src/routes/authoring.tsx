@@ -73,7 +73,7 @@ const AUTHORING_WHY =
   'Pass 1 reads only the index (~30 tokens) to route to the right node. Pass 2 reads dense summaries. Pass 3 reads full content only when needed. Most queries never reach it.';
 
 // ---- Authoring screen ----
-function Authoring() {
+export function Authoring() {
   const authTargets = useStore((s) => s.authTargets);
   const authSource = useStore((s) => s.authSource);
   const authSel = useStore((s) => s.authSel);
