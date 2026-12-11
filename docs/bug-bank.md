@@ -2367,6 +2367,22 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Locked by: `frontend/tests/home-hover.test.tsx`, which renders Home with data and in its first-run state and fails on any element whose inline style shadows one of its classes' state rules (with a negative control and an anti-vacuity count).
   The Work screen's run list uses `.hachi-runcard-home` with the same inline border, so its hover is still dead until that screen moves to CSS Modules.
 
+### BB-202: Authoring showed answers for the target you had just left
+
+- Symptom: on the Authoring screen, generate a patch for one target and pick another before it finishes.
+  The first target's diff then appeared under the second target's name with Reject and Apply, and Apply sent the second target's name to the gateway, which writes whatever proposal it holds for that target (or fails with "No pending proposal").
+  Generate also stayed busy on the new target until the old call returned, and a slow source fetch or its error could land on the new target the same way.
+  The worst case is a save: reindexing makes it slow, and its reload put the saved target's text in the viewer under the newly picked target's name, so Edit and Save would write that text into the wrong file.
+  A late apply also marked the newly picked target as applied, with a Revert button that reverted that target, and cleared a patch you had since generated for it; a late revert cleared another target's applied mark.
+- Root cause: each async call reported its result to whatever target was selected when it returned.
+  The reset effect cleared the draft when the target changed, but not a call still in flight, `loadAuthoringSource()` wrote its result to the store's `authSource` unconditionally, and the store's `applyPatch()` and `revertPatch()` read the target from `authSel` instead of being told it.
+- Fix: `usePatchDraft` counts target changes and drops a generate result when the count moved while it ran, and the reset also clears the busy state.
+  `useAuthoringTargets` ignores a source error from an effect run that has been cleaned up.
+  `loadAuthoringSource()` leaves `authSource` alone when the selection is no longer the target it loaded.
+  `applyPatch(target)` and `revertPatch(target)` take the target from `applyAuthoring()` and `revertAuthoring()`, and a revert clears the applied mark only when it belongs to that target; a finished apply clears the diff only when the target hasn't changed.
+- Avoid: when a screen works on a selected item, check that the item is still selected before showing or storing the answer to an async call made for it.
+- Locked by: `frontend/src/features/authoring/Authoring.test.tsx` (the "after you switch targets" tests) and `frontend/src/lib/data/domains/authoring.test.ts`.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

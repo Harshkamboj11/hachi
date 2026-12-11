@@ -43,11 +43,16 @@ export function useAuthoringTargets(): string | null {
     if (authTargets.length > 0 && !authTargets.some((t) => t.name === authSel)) {
       return;
     }
+    // BB-202: an error that arrives after the selection moved on is the old target's.
+    let current = true;
     void loadAuthoringSource(authSel).then((result) => {
-      if (result.fetchError) {
+      if (current && result.fetchError) {
         setSourceFetchError(result.fetchError);
       }
     });
+    return () => {
+      current = false;
+    };
   }, [authSel, authTargets]);
 
   // Clear the error when the selected target changes, even to no target.

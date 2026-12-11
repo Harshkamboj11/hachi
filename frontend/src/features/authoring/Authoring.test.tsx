@@ -424,3 +424,71 @@ describe('Authoring applied patch', () => {
     expect(screen.queryByRole('button', { name: 'Revert' })).toBeNull();
   });
 });
+
+// BB-202: a response that arrives after you pick another target belongs to the
+// target you left, so the screen must not show it, or Apply would act on the
+// new target with the old target's diff on screen.
+describe('Authoring after you switch targets (BB-202)', () => {
+  it('drops a patch generated for the target you left', async () => {
+    const gen = deferred<{ diff: DiffLine[] }>();
+    data.generateAuthoring.mockReturnValue(gen.promise);
+    show();
+    typePrompt('raise the budget');
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    fireEvent.click(screen.getByRole('button', { name: 'brain-core.og' }));
+    await act(async () => gen.resolve({ diff: DIFF }));
+    expect(screen.queryByText(/lines · brain-core\.og/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Apply patch' })).toBeNull();
+    expect(viewerRows()[1]).toBe('2|  budget: dense=8 full=4');
+  });
+
+  it('does not keep Generate busy for the target you switched to', () => {
+    data.generateAuthoring.mockReturnValue(new Promise(() => undefined));
+    show();
+    typePrompt('raise the budget');
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    fireEvent.click(screen.getByRole('button', { name: 'brain-core.og' }));
+    expect(screen.queryByRole('button', { name: 'Generating…' })).toBeNull();
+    typePrompt('add a tool');
+    const generate = screen.getByRole('button', { name: 'Generate' }) as HTMLButtonElement;
+    expect(generate.disabled).toBe(false);
+  });
+
+  it('drops a generate error for the target you left', async () => {
+    const gen = deferred<{ diff: DiffLine[]; error?: string }>();
+    data.generateAuthoring.mockReturnValue(gen.promise);
+    show();
+    typePrompt('raise the budget');
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    fireEvent.click(screen.getByRole('button', { name: 'brain-core.og' }));
+    await act(async () => gen.resolve({ diff: [], error: 'no API key' }));
+    expect(screen.queryByText('no API key')).toBeNull();
+  });
+
+  it('drops a source error for the target you left', async () => {
+    const slow = deferred<{ source: string; diff: DiffLine[]; fetchError?: string }>();
+    data.loadAuthoringSource.mockImplementation((name: string) =>
+      name === 'deep_research.og' ? slow.promise : Promise.resolve({ source: '', diff: [] }),
+    );
+    show();
+    await waitFor(() => expect(data.loadAuthoringSource).toHaveBeenCalledWith('deep_research.og'));
+    fireEvent.click(screen.getByRole('button', { name: 'brain-core.og' }));
+    await act(async () => slow.resolve({ source: '', diff: [], fetchError: 'timed out' }));
+    expect(screen.queryByText('timed out')).toBeNull();
+  });
+
+  it("keeps the new target's patch when an apply for the old one finishes", async () => {
+    const applying = deferred<undefined>();
+    data.applyAuthoring.mockReturnValue(applying.promise);
+    show();
+    typePrompt('raise the budget');
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Apply patch' }));
+    fireEvent.click(screen.getByRole('button', { name: 'brain-core.og' }));
+    typePrompt('add a tool');
+    fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    await screen.findByText('+2 −1 lines · brain-core.og');
+    await act(async () => applying.resolve(undefined));
+    expect(screen.getByText('+2 −1 lines · brain-core.og')).toBeTruthy();
+  });
+});

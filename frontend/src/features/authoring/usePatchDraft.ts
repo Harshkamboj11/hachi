@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../../lib/store/store';
 import type { DiffLine } from '../../lib/data/types';
 import { applyAuthoring, generateAuthoring } from '../../lib/data/domains/authoring';
@@ -31,14 +31,18 @@ export function usePatchDraft(target: string): PatchDraft {
   const [generatedDiff, setGeneratedDiff] = useState<DiffLine[] | null>(null);
   const [generateError, setGenerateError] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
+  // Counts target changes, so a generate call can tell whether its target is still selected.
+  const draftFor = useRef(0);
 
   // Reset prompt and stale patch when the selected target changes.
   // Clearing generatedDiff prevents a prior target's diff from appearing under
   // the new target's name and being accidentally applied.
   useEffect(() => {
+    draftFor.current += 1;
     setPrompt('');
     setGeneratedDiff(null);
     setGenerateError(null);
+    setIsGenerating(false);
   }, [target]);
 
   // Handle Generate button click
@@ -47,7 +51,11 @@ export function usePatchDraft(target: string): PatchDraft {
     setIsGenerating(true);
     setGenerateError(null);
     setGeneratedDiff(null);
+    const draft = draftFor.current;
     const result = await generateAuthoring(target, prompt.trim());
+    // BB-202: the target changed while this generated, so the result is the old
+    // target's; showing it would let Apply act on the new target.
+    if (draft !== draftFor.current) return;
     setIsGenerating(false);
     if (result.error) {
       setGenerateError(result.error);
@@ -70,7 +78,12 @@ export function usePatchDraft(target: string): PatchDraft {
       setGenerateError(null);
     },
     apply: () => {
-      if (target) void applyAuthoring(target).then(() => setGeneratedDiff(null));
+      if (!target) return;
+      const draft = draftFor.current;
+      // BB-202: once the target has changed, the diff on screen is the new target's.
+      void applyAuthoring(target).then(() => {
+        if (draft === draftFor.current) setGeneratedDiff(null);
+      });
     },
   };
 }
