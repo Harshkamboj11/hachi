@@ -416,12 +416,12 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 ### BB-39: Home approval card title wrapped one word per line on mobile
 
 - Symptom: on narrow viewports (~375px) the Home "What needs you" approval card's title wrapped one word per line ("Hachi / wants / to / send…"), unlike the `/approvals` screen's equivalent card.
-- Root cause: `ApprovalCard` (Home, `routes/index.tsx`) put the Decline/Allow-once buttons as a `flexShrink:0` sibling of the title in the same horizontal flex row as the icon badge.
+- Root cause: `ApprovalCard` (Home, `features/home/components/ApprovalCard.tsx`) put the Decline/Allow-once buttons as a `flexShrink:0` sibling of the title in the same horizontal flex row as the icon badge.
   The title's `flex:1; minWidth:0` column absorbed all the squeeze, shrinking to near-zero width once the fixed-size icon + action buttons claimed their space.
   `/approvals`' `ApprovalCard` never had this bug because its actions already live in a separate full-width row below the header (`.hachi-approval-actions`, with a `flex-wrap`/`min-height:44px` mobile rule in `responsive.css`).
 - Avoid: any card with fixed-size trailing controls (buttons, badges) next to a variable-width title must not put those controls in the same flex row as a `flex:1; minWidth:0` title column.
   Give the controls their own full-width row instead, regardless of how much width looks available at desktop breakpoints.
-- Locked by: `frontend/src/routes/-index.ApprovalCard.test.tsx` (asserts the actions block is a DOM sibling of the header row, not nested inside it).
+- Locked by: `frontend/src/features/home/components/ApprovalCard.test.tsx` (asserts the actions block is a DOM sibling of the header row, not nested inside it).
 
 ### BB-38: `KennelConsent` rules-of-hooks violation: the browse↔consent transition could crash the overlay tree
 
@@ -667,7 +667,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   - Implemented (`handle_slash_command` in `src/hachi/gateway/slash_commands.py`): `/memory <query>` now calls the same `control_plane.memory_recall()` backing `GET /memory/recall` and renders the hits as text; `/remember <fact>` now calls the same `control_plane.add_memory_fact(group="user_profile", ...)` backing `POST /memory/facts`.
     Both return a usage hint when called with no argument instead of silently no-op'ing.
     `_SLASH_HELP_TEXT` updated to list them.
-  - Deleted from `README.md`'s slash-command line and (where present) the frontend composer's `SLASH_ITEMS` (`frontend/src/components/conversation/ConversationComposer.tsx`): `/clear`, `/compact`, `/new`, `/plan`, `/deep-research`, `/settings`, `/setup`, `/quit`.
+  - Deleted from `README.md`'s slash-command line and (where present) the frontend composer's `SLASH_ITEMS` (`frontend/src/features/conversation/components/composer/useSlashMenu.ts`): `/clear`, `/compact`, `/new`, `/plan`, `/deep-research`, `/settings`, `/setup`, `/quit`.
     They have no backing endpoint reachable from a text-reply-only slash handler, and building the client-side plumbing for each is non-trivial new work, not a wire-in.
     Also deleted the frontend-only fakes `/routine`, `/dry-run`, `/budget`, `/delegate` (zero backing anywhere).
   - Deliberately not implemented (flagged, not silently dropped): `/forget <query>`.
@@ -1068,7 +1068,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Root cause: `adaptApproval()` (approvals.ts) correctly sets `expiresAt: 0` as a sentinel for "no server expiry."
   But `tickApprovals()` (store.ts) tested `a.expiresAt <= now`, and `0 <= Date.now()` is always true, so every live approval expired immediately.
   The shared 1-second interval in `useCountdown.ts` called `tickApprovals()` whenever any approval card was mounted.
-- Fix: (1) `tickApprovals` returns early when `dataMode === 'live'` (belt-and-braces). (2) The expiry filter now guards `a.expiresAt > 0 && a.expiresAt <= now`; the keep-filter mirrors it. (3) The `ApprovalCard` in `routes/index.tsx` renders a "no auto-decline" note (Hachi waits until you decide) when `expiresAt <= 0`, matching the existing copy in `routes/approvals.tsx`.
+- Fix: (1) `tickApprovals` returns early when `dataMode === 'live'` (belt-and-braces). (2) The expiry filter now guards `a.expiresAt > 0 && a.expiresAt <= now`; the keep-filter mirrors it. (3) The `ApprovalCard` in `features/home/components/ApprovalCard.tsx` renders a "no auto-decline" note (Hachi waits until you decide) when `expiresAt <= 0`, matching the existing copy in `routes/approvals.tsx`.
 - Avoid: never use `expiresAt <= now` without first guarding `expiresAt > 0`; zero is the "no expiry" sentinel throughout the approval domain.
 - Locked by: `frontend/src/lib/store/store.test.ts` (the `tickApprovals` live sentinel and mock expiry tests, BB-77).
 
@@ -1177,7 +1177,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 
 ### BB-85: Two approval card implementations disagreed: low and medium risk showed a filled allow-once button on the approvals screen
 
-- Symptom: `ApprovalCard` in `routes/index.tsx` and `ApprovalCard` in `routes/approvals.tsx` were independent implementations.
+- Symptom: `ApprovalCard` in `features/home/components/ApprovalCard.tsx` and `ApprovalCard` in `routes/approvals.tsx` were independent implementations.
   The approvals screen made "Allow once" a solid filled brand-red button for low and medium risk.
   The visually dominant choice was the one that bypasses the leash, violating Nielsen error-prevention.
   `LeashPrompt` (the design-correct card) was used in conversation/run but not on the dedicated approval screens.
@@ -1189,11 +1189,11 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
   Both `ApprovalCard` functions replaced with `<LeashPrompt />` composition.
   `hachi-leash-decline-high-btn` class added to `interactive.css` (resting background in class per BB-76).
 - Avoid: never duplicate approval-card markup; the design contract for equal-weight decisions lives once, in `LeashPrompt`.
-- Locked by: `frontend/src/components/brand/LeashPrompt.test.tsx` (the `LeashPrompt` button-weighting tests, BB-85); `frontend/src/routes/-index.ApprovalCard.test.tsx` (the Home `ApprovalCard` action-row layout tests; the structural invariant still holds via `LeashPrompt`'s layout).
+- Locked by: `frontend/src/components/brand/LeashPrompt.test.tsx` (the `LeashPrompt` button-weighting tests, BB-85); `frontend/src/features/home/components/ApprovalCard.test.tsx` (the Home `ApprovalCard` action-row layout tests; the structural invariant still holds via `LeashPrompt`'s layout).
 
 ### BB-86: Overflow approval count was non-interactive text with wrong terminology
 
-- Symptom: when more than 3 approvals were pending, `routes/index.tsx` showed a `<div>` reading "scroll down in the Leash tab to see all", with `cursor: default`, no keyboard access, and the term "Leash tab" instead of the correct route `/approvals`.
+- Symptom: when more than 3 approvals were pending, the Home screen (`features/home/Home.tsx`) showed a `<div>` reading "scroll down in the Leash tab to see all", with `cursor: default`, no keyboard access, and the term "Leash tab" instead of the correct route `/approvals`.
   Impossible to navigate from keyboard.
 - Root cause: the overflow count was rendered as a plain div with `cursor: default` instead of a navigable element.
   The copy referenced a "tab" that doesn't exist in the current navigation model.
@@ -1711,7 +1711,7 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 
 - Symptom: the TUI's schedule rows showed `â€”` instead of a dash for a missing next run, and the voice settings panel showed `Savingâ€¦` and similar text. <!-- prose: ignore[mojibake] -->
   Separately, empty table cells showed one marker in the TUI and web UI and a hyphen in the CLI.
-- Root cause: the cockpit models, now in `src/hachi/client/models/`, and `frontend/src/components/settings/VoiceSettings.tsx` had been saved after their UTF-8 text was read as Windows-1252, which turns one character into three.
+- Root cause: the cockpit models, now in `src/hachi/client/models/`, and the voice settings, now in `frontend/src/features/settings/components/VoiceSettings.tsx`, had been saved after their UTF-8 text was read as Windows-1252, which turns one character into three.
   Every surface also wrote its empty marker as its own literal.
 - Avoid: write the empty-value marker through `EMPTY_VALUE` (`hachi.core.display` in Python, `frontend/src/lib/ui/format.ts` in the frontend), never as a literal; and keep source files in UTF-8.
   `scripts/check_prose.py` flags garbled text with the `mojibake` rule.
@@ -2247,6 +2247,133 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: give a live memory round-trip its own Hachi home.
   Assert GET /memory has `core_memory` after the session boots, and fail if the fact is missing; never skip that path.
 - Locked by: `tests/test_cockpit_gaps.py::TestMemoryCRUD::test_add_and_delete_core_memory_fact`.
+### BB-188: Connecting Google blocked every destructive Google action
+
+- Symptom: with the Google capability enabled and configured, as connecting Google in setup or settings leaves it, every destructive Google tool (sending mail, deleting events, tasks, and contacts, trashing and sharing files) refused with "No approver connected for this session; destructive action blocked."
+- Root cause: `boot_agent` mounts the Google tools twice.
+  The tool catalog's `register_google_tools` builds `GoogleIntegrationHub` with the session's action approver; then the native capability loop built a second hub with no approver, and `ToolRegistry.register` replaced the first hub's tools with the second's.
+  A Google client without an approver fails safe and denies every destructive action.
+- Fix: the native integrations are listed in `NATIVE_INTEGRATIONS` (`src/hachi/integrations/registry.py`), whose service factories take the session's approver, and the capability loop passes it.
+- Avoid: when two paths register the same tools, the later one wins; build every integration service with the session's approver, and check the tools that end up registered, not the ones the first path made.
+- Locked by: `tests/integration/test_native_integration_tools.py::test_google_tools_keep_the_session_approver_when_google_is_connected`.
+
+### BB-189: `hachi google-auth --json` wrote progress lines before its JSON
+
+- Symptom: when the saved Google token needed a refresh or a new sign-in, `hachi google-auth --json` printed lines such as `[oauth] Refreshing Google token silently...` to stdout ahead of the JSON result, so a script that parsed its output failed.
+  The same lines went to stdout under the gateway and the TUI whenever a Google tool refreshed its token.
+- Root cause: `OAuthManager.get_google_credentials` and `_run_google_browser_flow` in `src/hachi/integrations/oauth.py` reported progress with `print`, in engine code that has no terminal of its own.
+  The command's tests replaced `OAuthManager` with a mock, so no test ran the real manager under `--json`.
+- Fix: the OAuth manager logs its progress with the module logger, and `hachi google-auth` itself tells you, outside `--json`, that a browser window may open.
+- Avoid: engine code logs and never prints; a command's `--json` test should run the real code that runs under the command, not a mock of it.
+- Locked by: `tests/test_google_auth_cmd.py::TestGoogleAuthJsonStdout::test_json_stdout_is_only_the_result_when_the_token_refreshes`.
+
+### BB-190: HTTPS REST tools failed certificate checks after DNS pinning
+
+- Symptom: a `.og` `::api` tool with an `https://` endpoint failed with `Request Error: [SSL: CERTIFICATE_VERIFY_FAILED] ... IP address mismatch` whenever the outbound guard resolved the host, which it does unless `HACHI_REST_ALLOW_PRIVATE` is set.
+- Root cause: to close the DNS-rebinding window, `UniversalRestAdapter` in `src/hachi/integrations/rest_adapter.py` connects to the IP the guard resolved and sends a Host header naming the original host.
+  The httpcore library takes the TLS server name from the URL's host unless the request carries the `sni_hostname` extension, so TLS checked the certificate against the IP, and API certificates name hosts, not IPs.
+  The adapter's tests either allowed private hosts, which skips pinning, or replaced `httpx.Client`, so no test sent a pinned HTTPS request.
+- Fix: `_pin_to_resolved_ip` also returns `{"sni_hostname": <original host>}`, and the request passes it as an extension, so TLS verifies the certificate against the host while the connection still goes to the pinned IP.
+- Avoid: when you connect to an IP in place of a hostname, set the TLS server name to the hostname; a Host header covers HTTP only.
+- Locked by: `tests/unit/integrations/test_rest_pinning.py::test_a_pinned_https_request_names_the_host_for_tls`.
+
+### BB-191: A Google 403 with a non-string message crashed instead of explaining itself
+
+- Symptom: a Google API call that returned 403 with a body such as `{"error": {"message": null}}` raised `TypeError: argument of type 'NoneType' is not iterable` (or an `AttributeError` for a list) instead of the `PermissionError` that names the API to enable.
+- Root cause: `GoogleHTTPClient._raise_forbidden` in `src/hachi/integrations/google/client.py` took `error.message` as it came and ran substring checks and `.lower()` on it, which only work on a string.
+  Its broad `except Exception` covered reading the body but not those checks.
+- Fix: one `_error_detail` helper reads the body for both error paths and always returns a string, so the 403 checks see text, and its catch now names the errors that reading a body raises.
+- Avoid: turn a value from an API body into the type you need before you test or format it; a field the docs call a string can arrive as `null`.
+- Locked by: `tests/unit/integrations/test_google_client.py::test_a_403_whose_message_is_not_text_still_raises_permission_error`.
+
+### BB-192: A Drive upload followed a symlink into a sibling folder
+
+- Symptom: `google_upload_file` uploaded the target of a symlink in `docs/` that pointed into `docs2/`, although uploads refuse symlinks that lead out of their folder.
+- Root cause: the guard in `src/hachi/integrations/google/drive.py` checked `str(resolved).startswith(str(declared_parent))`, a string prefix test, so any sibling whose name starts with the folder's name passed as inside it.
+- Fix: the guard uses `Path.is_relative_to`, which compares whole path parts.
+- Avoid: never test path containment with string prefixes; use `Path.is_relative_to` or `relative_to` on resolved paths.
+- Locked by: `tests/unit/integrations/test_google_drive_upload.py::test_a_symlink_into_a_sibling_folder_with_the_same_prefix_is_refused` (needs an OS account that can create symlinks, so it runs on CI's Linux and macOS jobs).
+
+### BB-193: Telegram setup promised open access while the bot refused everyone
+
+- Symptom: `hachi channel telegram --setup` said a blank allowlist allows anyone, and a run with no allowlist warned that anyone could use the agent, yet the bot answered every sender with "You're not authorized to use this assistant."
+- Root cause: `ChannelRouter` in `src/hachi/channels/router.py` fails closed when no allowlist is given, unless the caller passes `allow_all_when_no_allowlist=True`, which `src/hachi/cli/commands/channel.py` never does; the CLI text described the opposite policy.
+- Fix: setup asks again until you enter at least one chat id, and a run with no allowlist says the bot answers nobody and how to find your chat id; the router stays fail-closed.
+- Avoid: when you describe an access policy in a prompt or warning, take it from the code that enforces it, and test the text against that code.
+- Locked by: `tests/test_telegram_setup.py::TestChannelTelegramSetupCmd::test_setup_asks_again_until_an_allowlist_is_given` and `::test_run_without_an_allowlist_says_the_bot_answers_nobody`.
+
+### BB-194: A REST tool sent vault secrets over plain HTTP
+
+- Symptom: a `.og` `::api` tool whose headers used a vault placeholder such as `Bearer {api_token}` sent the secret to an `http://` endpoint, so it crossed the network unencrypted.
+- Root cause: `UniversalRestAdapter._fill_header_secrets` in `src/hachi/integrations/rest_adapter.py` checked which headers may carry a secret but not how the request would travel, and the outbound policy allows both schemes.
+- Fix: before it reads the vault, the adapter refuses to fill a secret into a request whose URL is not `https://`, unless the host is `localhost` or a loopback address, and the tool tells the model why.
+- Avoid: check the transport before you attach a credential, and read the secret only after the request may carry it.
+- Locked by: `tests/unit/integrations/test_rest_secret_transport.py::test_a_secret_is_not_sent_over_plain_http`.
+
+### BB-195: The meeting monitor polled a meeting with no end time forever
+
+- Symptom: after `google_monitor_meeting` saw a meeting start, it polled every 30 seconds until Google reported an end time, so a meeting record that never got one kept a background thread polling for as long as Hachi ran.
+- Root cause: `_wait_for_end` in `src/hachi/integrations/google/meet.py` looped with no deadline, while the start and transcript phases each had one.
+- Fix: the phase gives up after `_MEETING_MAX_SECONDS` (8 hours) and fails the job with a message that names the limit.
+- Avoid: give every polling loop a deadline, and fail with a message that names it.
+- Locked by: `tests/unit/integrations/test_meet_monitor.py::test_a_meeting_that_never_ends_stops_the_monitor_after_eight_hours`.
+
+### BB-196: The free-time tool ignored the meeting length it asked for
+
+- Symptom: `google_find_free_time` took `duration_minutes` and promised to find a free slot, but only listed the busy windows, so the model had to work out a slot itself.
+- Root cause: `find_free_time` in `src/hachi/integrations/google/calendar/_actions.py` never used `duration_minutes`; a comment called the busy list "simplified logic".
+- Fix: `_first_free_slot` returns the first gap of the requested length within working hours (09:00 to 17:00 in the user's timezone) over the next `days_ahead` days, and the reply names it, or says no slot fits, alongside the busy windows.
+- Avoid: when a tool's schema takes a parameter, use it or remove it; an ignored parameter tells the model the tool does work it doesn't.
+- Locked by: `tests/unit/integrations/test_calendar_free_slot.py::test_a_free_day_offers_the_next_hour_from_now` and the other tests in that file.
+
+### BB-197: In mock mode four screens never finished loading
+
+- Symptom: with `VITE_HACHI_USE_MOCKS=true`, the approvals, work, integrations, and review screens kept showing their loading message ("Loading work…") over the seeded fixtures, and memory did the same whenever its fixture list was empty.
+- Root cause: the loaders in `frontend/src/lib/data/domains/` (`approvals.ts`, `work.ts`, `memory.ts`, `integrations.ts`, `interactions.ts`) returned at `if (USE_MOCKS) return;` before the `try`/`finally` that calls `setLoaded`, so the screen's `loaded` flag never turned true in mock mode.
+- Fix: each loader's mock branch marks its screen loaded before it returns, as the live path's `finally` does.
+- Avoid: when an early return skips a `finally`, do the `finally`'s bookkeeping on that path too.
+- Locked by: `frontend/src/lib/data/domains/loadedInMockMode.test.ts`.
+
+### BB-198: A timeout left child processes running and output was unbounded
+
+- Symptom: after a command timed out, the tool reported the timeout but anything the command had started kept running, and a command that printed without end grew the parent's memory until it hit `MemoryError` (reported as an empty "Error executing command:" message).
+- Root cause: `SandboxExecutor.execute` and the shell tools in `src/hachi/tools/os_tools.py` called `subprocess.run(..., timeout=..., capture_output=True)`.
+  On timeout Python kills only the direct child, and `capture_output` keeps all output in memory.
+- Fix: `run_contained` in `src/hachi/core/security/_process_containment.py` starts the command in its own session, signals the whole process group on timeout (SIGTERM, a short grace period, then SIGKILL), and keeps only the head and tail of each output stream.
+- Avoid: run agent-written commands only through `run_contained`; don't call `subprocess.run` with `timeout` or `capture_output` on them.
+  A descendant that calls `setsid()` itself still escapes the group, and on Windows a timeout kills only the direct child.
+- Locked by: `tests/integration/test_command_containment.py::test_sandbox_timeout_kills_the_script_and_its_children`, `tests/integration/test_command_containment.py::test_shell_script_timeout_kills_background_children` and `tests/integration/test_command_containment.py::test_runaway_output_does_not_exhaust_parent_memory`.
+
+### BB-199: Three icons rendered as blank space
+
+- Symptom: the Copy button under each Hachi reply, the past-conversation banner, and the button that hides a revealed API key showed an empty gap where their icon belonged.
+- Root cause: they passed `copy`, `lock`, and `eye-off` to `Icon` in `frontend/src/components/icons/Icon.tsx`, which had no shape for those names and renders an empty `<svg>` for an unknown name.
+  The icon test only checked a fixed list of registered names, so a name that a screen used but the set lacked went unnoticed.
+- Fix: the three icons are in the set, and a test renders every icon name the source passes.
+- Avoid: when a screen uses a new icon name, add its shape to `Icon.tsx` in the same change.
+- Locked by: `frontend/src/components/icons/Icon.test.tsx` ("renders real markup for every icon name in the source").
+
+### BB-200: Enter couldn't send a slash command with an argument
+
+- Symptom: in the conversation composer, Enter on `/remember my dog is called Hachi` rewrote the draft to `/remember ` and dropped the argument, Enter on a completed `/memory ` picked the command again instead of sending, and after Escape hid the menu Enter did nothing; only the send button worked.
+- Root cause: the conversation composer (its slash menu is now `frontend/src/features/conversation/components/composer/useSlashMenu.ts`) kept the slash menu open while the first word still matched a command, even after a space, and its key handler checked the store's `slashOpen` (the draft starts with `/`) instead of whether the menu was showing, so Enter always went to the menu.
+- Fix: the menu closes once a space follows the command, and the key handler acts on the menu only while it is visible.
+- Avoid: route keys to a popup only while the popup is on screen, not on the condition that first opened it.
+- Locked by: `frontend/src/features/conversation/components/composer/ConversationComposer.test.tsx` (the four BB-200 tests).
+
+### BB-201: Six hover and focus effects on the home screen never showed
+
+- Symptom: on the Home screen, hovering a run card, a starter chip, the Ask Hachi button, or either first-run button changed nothing, and focusing the ask input showed its focus shadow but kept the plain border instead of turning brand red.
+- Root cause: each element set its resting `background` or `border` in an inline `style`, and `interactive.css` changed the same property in a `:hover` or `:focus` rule.
+  An inline style beats any class rule, so the state rule never applied.
+  This is the mirror image of BB-76, which noted the hazard and left it unaudited.
+- Fix: the resting values moved from the inline styles into base rules on the same classes (`.hachi-runcard-home`, `.hachi-home-ask-input`, `.hachi-ask-hachi-btn`, `.hachi-starter-chip`), so the state rules can override them.
+  The "Start your first task" button already had its background in `.hachi-mcp-submit-btn`, so its inline copy was dropped.
+  "Connect integrations" had used `.hachi-ghost-icon-btn-bg`, whose transparent base would have changed its resting look, so it got its own `.hachi-first-run-setup-btn` with the same canvas background and cream hover.
+  Resting screenshots are unchanged.
+- Avoid: never set inline a property that a `:hover`, `:focus`, or `:active` rule of the element's class changes; give the class the resting value instead.
+- Locked by: `frontend/tests/home-hover.test.tsx`, which renders Home with data and in its first-run state and fails on any element whose inline style shadows one of its classes' state rules (with a negative control and an anti-vacuity count).
+  The Work screen's run list uses `.hachi-runcard-home` with the same inline border, so its hover is still dead until that screen moves to CSS Modules.
 
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
