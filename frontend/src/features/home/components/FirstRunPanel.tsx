@@ -54,7 +54,6 @@ export function FirstRunPanel({ onStart, onSetup }: FirstRunPanelProps) {
             padding: '0 20px',
             borderRadius: '10px',
             border: '0.5px solid transparent',
-            background: 'var(--hachi-brand-hover)',
             color: 'var(--hachi-canvas)',
             font: '500 14px var(--font-body)',
             cursor: 'pointer',
@@ -65,7 +64,7 @@ export function FirstRunPanel({ onStart, onSetup }: FirstRunPanelProps) {
           Start your first task
         </button>
         <button
-          className="hachi-ghost-icon-btn-bg"
+          className="hachi-first-run-setup-btn"
           onClick={onSetup}
           style={{
             display: 'inline-flex',
@@ -75,7 +74,6 @@ export function FirstRunPanel({ onStart, onSetup }: FirstRunPanelProps) {
             padding: '0 20px',
             borderRadius: '10px',
             border: '0.5px solid var(--hachi-line)',
-            background: 'var(--hachi-canvas)',
             color: 'var(--hachi-ink)',
             font: '500 14px var(--font-body)',
             cursor: 'pointer',

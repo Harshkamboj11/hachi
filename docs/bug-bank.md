@@ -2353,6 +2353,20 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Avoid: route keys to a popup only while the popup is on screen, not on the condition that first opened it.
 - Locked by: `frontend/src/features/conversation/components/composer/ConversationComposer.test.tsx` (the four BB-200 tests).
 
+### BB-201: Six hover and focus effects on the home screen never showed
+
+- Symptom: on the Home screen, hovering a run card, a starter chip, the Ask Hachi button, or either first-run button changed nothing, and focusing the ask input showed its focus shadow but kept the plain border instead of turning brand red.
+- Root cause: each element set its resting `background` or `border` in an inline `style`, and `interactive.css` changed the same property in a `:hover` or `:focus` rule.
+  An inline style beats any class rule, so the state rule never applied.
+  This is the mirror image of BB-76, which noted the hazard and left it unaudited.
+- Fix: the resting values moved from the inline styles into base rules on the same classes (`.hachi-runcard-home`, `.hachi-home-ask-input`, `.hachi-ask-hachi-btn`, `.hachi-starter-chip`), so the state rules can override them.
+  The "Start your first task" button already had its background in `.hachi-mcp-submit-btn`, so its inline copy was dropped.
+  "Connect integrations" had used `.hachi-ghost-icon-btn-bg`, whose transparent base would have changed its resting look, so it got its own `.hachi-first-run-setup-btn` with the same canvas background and cream hover.
+  Resting screenshots are unchanged.
+- Avoid: never set inline a property that a `:hover`, `:focus`, or `:active` rule of the element's class changes; give the class the resting value instead.
+- Locked by: `frontend/tests/home-hover.test.tsx`, which renders Home with data and in its first-run state and fails on any element whose inline style shadows one of its classes' state rules (with a negative control and an anti-vacuity count).
+  The Work screen's run list uses `.hachi-runcard-home` with the same inline border, so its hover is still dead until that screen moves to CSS Modules.
+
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.
 The agent pays far more attention to a comment beside the function than to a doc three directories away.

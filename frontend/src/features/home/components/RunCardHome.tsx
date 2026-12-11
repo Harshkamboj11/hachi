@@ -41,7 +41,6 @@ export function RunCardHome({
       }}
       style={{
         background: 'var(--hachi-surface)',
-        border: '0.5px solid var(--hachi-line)',
         borderRadius: '16px',
         padding: '18px',
         display: 'flex',
