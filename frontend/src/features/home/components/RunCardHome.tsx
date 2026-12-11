@@ -2,6 +2,7 @@
 
 import { statusMeta } from '../../../lib/ui/status';
 import { fmtUSD } from '../../../lib/ui/format';
+import styles from './RunCardHome.module.css';
 
 // ---- DoingNow run card ----
 
@@ -28,8 +29,9 @@ export function RunCardHome({
   const pct = Math.round(progress * 100);
 
   return (
+    // biome-ignore lint/a11y/useSemanticElements: the card holds block-level rows, and a native button would bring its own layout and font styles
     <div
-      className="hachi-runcard-home"
+      className={['hachi-runcard-home', styles.card].filter(Boolean).join(' ')}
       onClick={onClick}
       role="button"
       tabIndex={0}
@@ -39,84 +41,25 @@ export function RunCardHome({
           onClick();
         }
       }}
-      style={{
-        background: 'var(--hachi-surface)',
-        borderRadius: '16px',
-        padding: '18px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '13px',
-        cursor: 'pointer',
-        transition: 'border-color var(--dur-fast) var(--ease)',
-      }}
     >
       {/* title + status pill */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '12px',
-        }}
-      >
-        <span style={{ fontWeight: 500, fontSize: '15px' }}>{title}</span>
-        <span
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '7px',
-            padding: '5px 11px',
-            borderRadius: '999px',
-            background: sm.bg,
-            color: sm.fg,
-            fontSize: '12px',
-            fontWeight: 500,
-          }}
-        >
-          <span
-            style={{
-              width: '7px',
-              height: '7px',
-              borderRadius: '50%',
-              background: sm.dot,
-            }}
-          />
+      <div className={styles.header}>
+        <span className={styles.title}>{title}</span>
+        <span className={styles.statusPill} style={{ background: sm.bg, color: sm.fg }}>
+          <span className={styles.statusDot} style={{ background: sm.dot }} />
           {sm.text}
         </span>
       </div>
 
       {/* progress bar */}
-      <div
-        style={{
-          height: '4px',
-          borderRadius: '999px',
-          background: 'var(--hachi-line)',
-          overflow: 'hidden',
-        }}
-      >
-        <div
-          style={{
-            width: `${pct}%`,
-            height: '100%',
-            background: 'var(--hachi-brand)',
-            borderRadius: '999px',
-            transition: 'width var(--dur-slow) var(--ease)',
-          }}
-        />
+      <div className={styles.progressTrack}>
+        <div className={styles.progressFill} style={{ width: `${pct}%` }} />
       </div>
 
       {/* meta + cost */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          fontSize: '13px',
-          color: 'var(--hachi-muted)',
-        }}
-      >
+      <div className={styles.footer}>
         <span>{meta}</span>
-        <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+        <span className={styles.cost}>
           spent {fmtUSD(spent)} of {fmtUSD(budget)}
         </span>
       </div>

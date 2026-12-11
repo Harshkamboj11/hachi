@@ -26,11 +26,19 @@ import { Home } from '../src/features/home/Home';
 
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => () => undefined }));
 
-const STYLES = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'styles');
+const HERE = dirname(fileURLToPath(import.meta.url));
+const STYLES = join(HERE, '..', 'src', 'styles');
 const CSS = readdirSync(STYLES)
   .filter((f) => f.endsWith('.css'))
   .map((f) => readFileSync(join(STYLES, f), 'utf-8'))
   .join('\n');
+
+// Home's CSS Modules. Vitest renders a module class as `_<name>_<hash>`, so each
+// file's rules are keyed by the names its imported module object gives back.
+const MODULES = import.meta.glob<{ default: Record<string, string> }>(
+  '../src/features/home/**/*.module.css',
+  { eager: true },
+);
 
 const STATES = ['hover', 'focus', 'focus-visible', 'active'];
 
@@ -51,6 +59,17 @@ function stateRules(rawCss: string): Map<string, Map<string, Set<string>>> {
       for (const p of props) set.add(p);
       byState.set(state, set);
       rules.set(m[1], byState);
+    }
+  }
+  return rules;
+}
+
+/** State rules from the global stylesheets and from Home's modules, keyed by rendered class name. */
+function allRules(): Map<string, Map<string, Set<string>>> {
+  const rules = stateRules(CSS);
+  for (const [path, mod] of Object.entries(MODULES)) {
+    for (const [name, byState] of stateRules(readFileSync(join(HERE, path), 'utf-8'))) {
+      rules.set(mod.default[name], byState);
     }
   }
   return rules;
@@ -104,6 +123,7 @@ describe('Home: inline styles must not shadow hover and focus rules (BB-201)', (
     expect(CSS.length).toBeGreaterThan(1000);
     const rules = stateRules(CSS);
     expect(rules.get('hachi-starter-chip')?.get('hover')).toContain('background');
+    expect(Object.keys(MODULES).length).toBeGreaterThanOrEqual(5);
   });
 
   it('flags an inline property that a state rule also sets (negative control)', () => {
@@ -124,7 +144,9 @@ describe('Home: inline styles must not shadow hover and focus rules (BB-201)', (
   it('every hover and focus rule on Home can apply', () => {
     useStore.setState(LIVE);
     const { container } = render(<Home />);
-    const { findings, checked } = shadowed(container, stateRules(CSS));
+    const home = MODULES['../src/features/home/Home.module.css'].default;
+    expect(container.querySelector(`.${home.header}`)).not.toBeNull();
+    const { findings, checked } = shadowed(container, allRules());
     expect(LIVE.approvals.length).toBeGreaterThan(3);
     expect(checked).toBeGreaterThanOrEqual(8);
     expect(findings).toEqual([]);
@@ -134,7 +156,7 @@ describe('Home: inline styles must not shadow hover and focus rules (BB-201)', (
     useStore.setState({ ...LIVE, sessions: [], runs: [] });
     const { container } = render(<Home />);
     expect(container.textContent).toContain('Start your first task');
-    const { findings } = shadowed(container, stateRules(CSS));
+    const { findings } = shadowed(container, allRules());
     expect(findings).toEqual([]);
   });
 });
