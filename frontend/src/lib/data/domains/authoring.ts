@@ -122,6 +122,10 @@ export async function loadAuthoringSource(
     const raw = await apiGet<GatewayTargetSource>('/authoring/targets/' + encodeURIComponent(name));
     const source = raw.source ?? '';
     const diff: DiffLine[] = sourceToLines(source);
+    // BB-202: the selection may have moved on while this loaded (a slow fetch, or
+    // the reload after a save). The source on screen is then another target's, and
+    // replacing it would put this text under that target's name, where Save writes it.
+    if (useStore.getState().authSel !== name) return { source, diff: [] };
     // Hydrate the store so the viewer shows the loaded content immediately.
     // diff is always [] (no pending-patch pipeline yet); authSource holds source lines.
     useStore.getState().hydrate({ authSource: diff });
