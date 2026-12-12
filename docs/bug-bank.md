@@ -2367,15 +2367,6 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Locked by: `frontend/tests/home-hover.test.tsx`, which renders Home with data and in its first-run state and fails on any element whose inline style shadows one of its classes' state rules (with a negative control and an anti-vacuity count).
   The Work screen's run list uses `.hachi-runcard-home` with the same inline border, so its hover is still dead until that screen moves to CSS Modules.
 
-### BB-202: Memory fact round-trip passed, failed, or skipped on the same code
-
-- Symptom: `tests/test_cockpit_gaps.py::TestMemoryCRUD::test_add_and_delete_core_memory_fact` could pass, fail, or skip in a full parallel run, and pass when run alone.
-- Root cause: under load ChromaDB could not create another collection in the same process, so the test skipped.
-  The skip path left when ChromaDB was removed in 05967fb.
-  Tests in one worker still shared one Hachi home, so a fact one test added was still there for the next.
-- Avoid: give a live memory round-trip its own Hachi home.
-  Assert GET /memory has `core_memory` after the session boots, and fail if the fact is missing; never skip that path.
-- Locked by: `tests/test_cockpit_gaps.py::TestMemoryCRUD::test_add_and_delete_core_memory_fact`.
 ### BB-202: Authoring showed answers for the target you had just left
 
 - Symptom: on the Authoring screen, generate a patch for one target and pick another before it finishes.
@@ -2505,6 +2496,16 @@ If nothing locks the bug yet, write "none yet" and note that a regression test s
 - Fix: each button sets `aria-pressed` to whether its view is on.
 - Avoid: a toggle that shows its state by color also exposes it with `aria-pressed` or `aria-selected`.
 - Locked by: `frontend/src/features/og/OgExplorer.test.tsx` (the BB-213 test), which finds each button by its pressed state.
+
+### BB-214: Memory fact round-trip passed, failed, or skipped on the same code
+
+- Symptom: `tests/test_cockpit_gaps.py::TestMemoryCRUD::test_add_and_delete_core_memory_fact` could pass, fail, or skip in a full parallel run, and pass when run alone.
+- Root cause: under load ChromaDB could not create another collection in the same process, so the test skipped.
+  The skip path left when ChromaDB was removed in 05967fb.
+  Tests in one worker still shared one Hachi home, so a fact one test added was still there for the next.
+- Avoid: give a live memory round-trip its own Hachi home.
+  Assert GET /memory has `core_memory` after the session boots, and fail if the fact is missing; never skip that path.
+- Locked by: `tests/test_cockpit_gaps.py::TestMemoryCRUD::test_add_and_delete_core_memory_fact`.
 
 <!--
 When you fix a bug: add BB-N here with a one-line Avoid rule, link the locking test, and (if the constraint is subtle) drop a comment next to the code itself.

@@ -84,7 +84,7 @@ class TestMemoryCRUD:
         return isolated_hachi_home
 
     def test_add_and_delete_core_memory_fact(self) -> None:
-        """BB-202: POST /memory/facts → fact appears in GET /memory → DELETE removes it."""
+        """BB-214: POST /memory/facts → fact appears in GET /memory → DELETE removes it."""
         server, base_url, runtime = _start_server()
         try:
             client = _make_client(base_url)
